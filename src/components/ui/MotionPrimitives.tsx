@@ -44,7 +44,7 @@ export function TactileButton({
     secondary:
       "bg-white text-[#1F2937] hover:bg-[#F4FAF7] border border-[#DCE2EA] shadow-[0_1px_2px_rgba(31,41,55,0.04)] hover:border-[#B8DCD0] hover:shadow-[0_3px_10px_rgba(22,78,63,0.08)]",
     soft:
-      "bg-[#EDF7F3] text-[#144A3C] hover:bg-[#DEF0E9] border border-[#C5E2D7] shadow-[inset_0_1px_0_rgba(255,255,255,0.7)]",
+      "bg-[#EDF7F3] text-[#144A3C] hover:bg-[#DEF0E9] border border-[#C5E2D7] shadow-[0_1px_2px_rgba(22,78,63,0.05)]",
     ghost:
       "bg-transparent text-[#556070] hover:bg-[#F2F5F7] hover:text-[#1F2937] border border-transparent",
     danger:
@@ -64,6 +64,7 @@ export function TactileButton({
 
   return (
     <motion.button
+      data-keep-light={variant === "onDark" ? "true" : undefined}
       whileTap={disabled ? undefined : { scale: 0.975 }}
       transition={{ duration: 0.11, ease: EASE_CALM }}
       disabled={disabled}
@@ -149,11 +150,11 @@ export function PageHeader({
   return (
     <div className="pb-5 border-b border-[#ECEEF2] flex flex-col sm:flex-row sm:items-end justify-between gap-4">
       <div className="min-w-0">
-        <h1 className="text-[26px] sm:text-[28px] font-bold tracking-[-0.02em] text-[#1F2937] leading-tight">
+        <h1 className="text-[26px] sm:text-[28px] font-extrabold tracking-[-0.03em] text-[#0F1419] leading-tight">
           {title}
         </h1>
         {subtitle && (
-          <p className="text-[14.5px] text-[#556070] mt-1">{subtitle}</p>
+          <p className="text-[14.5px] text-[#4B5563] mt-1">{subtitle}</p>
         )}
       </div>
       {actions && (
@@ -289,6 +290,7 @@ export function TactileSwitch({
         )}
       >
         <motion.span
+          data-keep-light="true"
           layout
           transition={{ duration: 0.18, ease: EASE_CALM }}
           className={clsx(
@@ -364,11 +366,11 @@ export function TopicCombobox({
             <div className="text-[14px] font-semibold text-[#1F2937] truncate">
               {selected.title}
             </div>
-            <div className="text-xs text-[#556070] truncate">
-              <span className="font-semibold text-[#144A3C]">
+            <div className="flex items-center gap-2 text-xs text-[#556070] truncate">
+              <span className="font-mono font-semibold text-[#144A3C] shrink-0">
                 {selected.code}
-              </span>{" "}
-              • {selected.discipline}
+              </span>
+              <span className="truncate">{selected.discipline}</span>
             </div>
           </div>
         ) : (
@@ -433,8 +435,11 @@ export function TopicCombobox({
                         <div className="text-[13.5px] font-semibold truncate">
                           {t.title}
                         </div>
-                        <div className="text-[11.5px] text-[#556070] truncate">
-                          {t.code} • {t.discipline}
+                        <div className="flex items-center gap-2 text-[11.5px] text-[#556070] truncate">
+                          <span className="font-mono font-semibold text-[#144A3C] shrink-0">
+                            {t.code}
+                          </span>
+                          <span className="truncate">{t.discipline}</span>
                         </div>
                       </div>
                       {isSelected && (

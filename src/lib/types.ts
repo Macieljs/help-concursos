@@ -42,6 +42,8 @@ export interface ErrorNote {
   questionSummary: string;
   correction: string;
   cause: ErrorCause;
+  questionUrl: string;
+  imageData: string | null;
   resolved: boolean;
   reviewedCount: number;
   createdAt: string;
@@ -53,6 +55,8 @@ export interface CreateErrorNoteInput {
   questionSummary: string;
   correction: string;
   cause: ErrorCause;
+  questionUrl?: string;
+  imageData?: string | null;
 }
 
 export type ReviewStage = 0 | 1 | 2 | 3 | 4 | 5;
@@ -81,6 +85,7 @@ export interface Topic {
   reviewStage: ReviewStage;
   nextReviewAt: string | null; // YYYY-MM-DD
   strategyNotes: string;
+  progressBookmark: string;
   cycleOrder: number;
   lastStudiedAt: string | null; // ISO string
 }
@@ -129,6 +134,7 @@ export interface CreateSessionInput {
   questionsCorrect: number;
   pagesRead: number;
   notes: string;
+  progressBookmark?: string;
   markTheoryCompleted?: boolean;
   advanceReview?: boolean;
   rotateInCycle?: boolean;

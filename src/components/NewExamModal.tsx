@@ -12,7 +12,17 @@ import {
 } from "./ui/MotionPrimitives";
 
 export function NewExamModal() {
-  const { examModalOpen, closeExamModal, createExam, notify } = useStudy();
+  const {
+    examModalOpen,
+    editingExam,
+    activeExam,
+    closeExamModal,
+    createExam,
+    updateExam,
+    importCSV,
+    notify,
+  } = useStudy();
+  const isEditing = Boolean(editingExam);
 
   const [name, setName] = useState("");
   const [board, setBoard] = useState("");
@@ -28,12 +38,18 @@ export function NewExamModal() {
 
   useEffect(() => {
     if (!examModalOpen) return;
-    setName("");
-    setBoard("");
-    setExamDate("");
+    if (editingExam) {
+      setName(editingExam.name);
+      setBoard(editingExam.board);
+      setExamDate(editingExam.examDate || "");
+    } else {
+      setName("");
+      setBoard("");
+      setExamDate("");
+    }
     setCsvFile(null);
     setFormError(null);
-  }, [examModalOpen]);
+  }, [examModalOpen, editingExam]);
 
   function handleDownloadTemplate() {
     const csv = getCSVTemplate();
@@ -41,7 +57,7 @@ export function NewExamModal() {
     const url = URL.createObjectURL(blob);
     const a = document.createElement("a");
     a.href = url;
-    a.download = "modelo-edital-cadencia.csv";
+    a.download = "modelo-edital-help-concursos.csv";
     a.click();
     URL.revokeObjectURL(url);
     notify("Modelo CSV baixado!", "info");
@@ -81,16 +97,31 @@ export function NewExamModal() {
     }
     setSaving(true);
     try {
-      await createExam({
-        name: name.trim(),
-        board: board.trim() || "Banca",
-        examDate: examDate || null,
-        csvText: csvFile?.text,
-      });
+      if (editingExam) {
+        await updateExam(editingExam.id, {
+          name: name.trim(),
+          board: board.trim() || "Banca",
+          examDate: examDate || null,
+        });
+        if (csvFile?.text && editingExam.id === activeExam.id) {
+          await importCSV(csvFile.text, "merge");
+        }
+      } else {
+        await createExam({
+          name: name.trim(),
+          board: board.trim() || "Banca",
+          examDate: examDate || null,
+          csvText: csvFile?.text,
+        });
+      }
       closeExamModal();
     } catch (err) {
       setFormError(
-        err instanceof Error ? err.message : "Não foi possível criar o concurso."
+        err instanceof Error
+          ? err.message
+          : isEditing
+          ? "Não foi possível atualizar o concurso."
+          : "Não foi possível criar o concurso."
       );
     } finally {
       setSaving(false);
@@ -100,7 +131,7 @@ export function NewExamModal() {
   return (
     <AnimatePresence>
       {examModalOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 sm:p-6">
+        <div className="fixed inset-0 z-[60] flex items-center justify-center p-4 sm:p-6">
           <motion.div
             initial={{ opacity: 0 }}
             animate={{ opacity: 1 }}
@@ -120,10 +151,12 @@ export function NewExamModal() {
             <div className="px-7 py-4 border-b border-[#0F3D31] bg-[#164E3F] flex items-center justify-between gap-4">
               <div>
                 <h2 className="text-[18px] font-bold text-white">
-                  Novo concurso
+                  {isEditing ? "Editar concurso" : "Novo concurso"}
                 </h2>
                 <p className="text-[13px] text-[#C8E4DA]">
-                  Cada concurso tem seu próprio edital, ciclo de estudos, revisões, calendário e caderno de erros.
+                  {isEditing
+                    ? "Atualize o nome, a banca organizadora ou a data prevista da prova."
+                    : "Cada concurso tem seu próprio edital, ciclo de estudos, revisões, calendário e caderno de erros."}
                 </p>
               </div>
               <button
@@ -186,10 +219,14 @@ export function NewExamModal() {
                   <div className="space-y-1.5">
                     <div className="flex items-center gap-2 text-[14px] font-semibold text-[#2B3445]">
                       <FileSpreadsheet className="w-4 h-4 text-[#164E3F]" />
-                      Importar edital em CSV (opcional)
+                      {isEditing
+                        ? "Mesclar edital em CSV (opcional)"
+                        : "Importar edital em CSV (opcional)"}
                     </div>
                     <p className="text-[13px] text-[#5E687B] leading-relaxed">
-                      Já tem o edital verticalizado em CSV? Suba agora para montar o ciclo e as ondas automaticamente — ou crie vazio e adicione depois.
+                      {isEditing
+                        ? "Houve retificação no edital? Suba um CSV para adicionar ou atualizar assuntos sem perder suas horas e revisões."
+                        : "Já tem o edital verticalizado em CSV? Suba agora para montar o ciclo e as ondas automaticamente — ou crie vazio e adicione depois."}
                     </p>
                   </div>
 
@@ -270,7 +307,13 @@ export function NewExamModal() {
                   size="md"
                   disabled={saving}
                 >
-                  {saving ? "Criando..." : "Criar concurso"}
+                  {saving
+                    ? isEditing
+                      ? "Salvando..."
+                      : "Criando..."
+                    : isEditing
+                    ? "Salvar alterações"
+                    : "Criar concurso"}
                 </TactileButton>
               </div>
             </form>

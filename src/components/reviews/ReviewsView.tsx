@@ -90,16 +90,16 @@ export function ReviewsView() {
           className="cursor-pointer flex flex-col sm:flex-row sm:items-center justify-between gap-3"
         >
           <div className="min-w-0 space-y-1">
-            <div className="flex items-center gap-2 text-[13px] flex-wrap">
-              <span className="font-semibold text-[#144A3C]">{t.code}</span>
+            <div className="flex items-center gap-2 text-[12.5px] flex-wrap">
+              <span className="font-mono font-semibold text-[#144A3C]">{t.code}</span>
               <ReviewStageBadge stage={t.reviewStage} />
               <span
                 className={
                   variant === "due"
-                    ? "text-[#B83B4E] font-medium"
+                    ? "font-mono text-[#B83B4E] font-semibold"
                     : variant === "mastered"
-                    ? "text-[#144A3C]"
-                    : "text-[#556070]"
+                    ? "text-[#144A3C] font-medium"
+                    : "font-mono text-[#4B5563]"
                 }
               >
                 {timing}
@@ -122,7 +122,7 @@ export function ReviewsView() {
                 </button>
               )}
             </div>
-            <div className="text-[15.5px] font-semibold text-[#2B3445] truncate">
+            <div className="text-[15.5px] font-bold tracking-[-0.015em] text-[#0F1419] truncate">
               {t.title}
             </div>
             <div className="text-[13.5px] text-[#5E687B] flex items-center gap-2">
@@ -222,9 +222,32 @@ export function ReviewsView() {
                       Marcar erro dominado
                     </button>
                   </div>
-                  <div className="font-semibold text-[#2B3445]">
+                  <div className="font-semibold text-[#0F1419]">
                     {err.questionSummary}
                   </div>
+                  {err.questionUrl && (
+                    <div className="text-xs font-mono">
+                      {/^https?:\/\//i.test(err.questionUrl) ? (
+                        <a
+                          href={err.questionUrl}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="text-[#144A3C] hover:underline"
+                        >
+                          Abrir questão ↗
+                        </a>
+                      ) : (
+                        <span className="text-[#4B5563]">Ref: {err.questionUrl}</span>
+                      )}
+                    </div>
+                  )}
+                  {err.imageData && (
+                    <img
+                      src={err.imageData}
+                      alt="Print da questão"
+                      className="max-h-36 rounded-lg border border-[#E6E9F0] object-contain bg-[#F8F9FB] p-1"
+                    />
+                  )}
                   <div className="text-[#2B3445] bg-[#EDF7F3] px-3 py-2 rounded-lg">
                     <strong className="text-[#144A3C]">Regra:</strong>{" "}
                     {err.correction}

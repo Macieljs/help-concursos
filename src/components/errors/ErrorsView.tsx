@@ -10,6 +10,9 @@ import {
   Check,
   RotateCcw,
   Trash2,
+  ExternalLink,
+  Hash,
+  X,
 } from "lucide-react";
 import { clsx } from "clsx";
 import { useStudy } from "../StudyProvider";
@@ -41,6 +44,7 @@ export function ErrorsView() {
   const [search, setSearch] = useState("");
   const [revealed, setRevealed] = useState<Record<string, boolean>>({});
   const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
+  const [lightboxImage, setLightboxImage] = useState<string | null>(null);
 
   const topicMap = useMemo(
     () => new Map(topics.map((t) => [t.id, t])),
@@ -62,9 +66,9 @@ export function ErrorsView() {
       if (causeFilter !== "all" && e.cause !== causeFilter) return false;
       if (q) {
         const topic = topicMap.get(e.topicId);
-        const hay = `${e.questionSummary} ${e.correction} ${topic?.code ?? ""} ${
-          topic?.title ?? ""
-        } ${topic?.discipline ?? ""}`.toLowerCase();
+        const hay = `${e.questionSummary} ${e.correction} ${e.questionUrl ?? ""} ${
+          topic?.code ?? ""
+        } ${topic?.title ?? ""} ${topic?.discipline ?? ""}`.toLowerCase();
         if (!hay.includes(q)) return false;
       }
       return true;
@@ -234,26 +238,68 @@ export function ErrorsView() {
                       <button
                         type="button"
                         onClick={() => openTopicDrawer(topic.id)}
-                        className="font-semibold text-[#144A3C] hover:underline cursor-pointer"
+                        className="inline-flex items-center gap-2 hover:underline cursor-pointer"
                       >
-                        {topic.code} • {topic.title}
+                        <span className="font-mono font-semibold text-[#144A3C]">
+                          {topic.code}
+                        </span>
+                        <span className="font-semibold text-[#4B5563]">
+                          {topic.title}
+                        </span>
                       </button>
                     )}
                     <span className="px-2.5 py-0.5 rounded-full bg-[#F6F7F9] text-[#5E687B] text-xs font-medium">
                       {ERROR_CAUSE_LABELS[note.cause]}
                     </span>
+                    {note.questionUrl &&
+                      (/^https?:\/\//i.test(note.questionUrl) ? (
+                        <a
+                          href={note.questionUrl}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-[#EDF7F3] text-[#144A3C] text-xs font-mono font-semibold hover:underline"
+                        >
+                          <ExternalLink className="w-3 h-3" />
+                          Abrir questão
+                        </a>
+                      ) : (
+                        <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-[#F3F5F7] text-[#4B5563] text-xs font-mono font-semibold">
+                          <Hash className="w-3 h-3" />
+                          {note.questionUrl}
+                        </span>
+                      ))}
                   </div>
-                  <span className="text-xs text-[#8C95A6] tabular-nums">
-                    {formatShortDateBR(note.createdAt.slice(0, 10))} •{" "}
-                    {note.reviewedCount}{" "}
-                    {note.reviewedCount === 1 ? "revisão" : "revisões"}
+                  <span className="font-mono text-xs text-[#6B7280] tabular-nums flex items-center gap-2.5">
+                    <span>{formatShortDateBR(note.createdAt.slice(0, 10))}</span>
+                    <span>
+                      {note.reviewedCount}{" "}
+                      {note.reviewedCount === 1 ? "revisão" : "revisões"}
+                    </span>
                   </span>
                 </div>
 
                 {/* Question / Mistake Prompt */}
-                <div className="text-[15.5px] font-semibold text-[#2B3445] leading-relaxed">
+                <div className="text-[15.5px] font-bold tracking-[-0.015em] text-[#0F1419] leading-relaxed">
                   {note.questionSummary}
                 </div>
+
+                {/* Attached Screenshot Thumbnail */}
+                {note.imageData && (
+                  <div>
+                    <button
+                      type="button"
+                      onClick={() => setLightboxImage(note.imageData)}
+                      className="group relative rounded-xl border border-[#E2E6EE] overflow-hidden bg-[#F8F9FB] p-1.5 hover:border-[#164E3F] transition-colors cursor-zoom-in"
+                      title="Clique para ampliar o print"
+                    >
+                      <img
+                        src={note.imageData}
+                        alt="Print da questão"
+                        className="max-h-44 max-w-full rounded-lg object-contain"
+                      />
+                    </button>
+                  </div>
+                )}
 
                 {/* Active Recall Correction Reveal */}
                 <AnimatePresence initial={false}>
@@ -360,6 +406,35 @@ export function ErrorsView() {
           })}
         </div>
       )}
+
+      {/* Lightbox for full-size screenshot inspection */}
+      <AnimatePresence>
+        {lightboxImage && (
+          <div
+            onClick={() => setLightboxImage(null)}
+            className="fixed inset-0 z-[70] bg-[#0F1419]/80 backdrop-blur-[2px] flex items-center justify-center p-4 sm:p-8 cursor-zoom-out"
+          >
+            <button
+              type="button"
+              onClick={() => setLightboxImage(null)}
+              aria-label="Fechar imagem"
+              className="fixed top-5 right-5 p-2.5 rounded-xl bg-white/15 hover:bg-white/25 text-white cursor-pointer"
+            >
+              <X className="w-5 h-5" />
+            </button>
+            <motion.img
+              initial={{ opacity: 0, scale: 0.96 }}
+              animate={{ opacity: 1, scale: 1 }}
+              exit={{ opacity: 0, scale: 0.96 }}
+              transition={TRANSITION_FAST}
+              src={lightboxImage}
+              alt="Print ampliado da questão"
+              onClick={(e) => e.stopPropagation()}
+              className="max-w-full max-h-[88vh] rounded-2xl shadow-2xl bg-white p-2 cursor-default"
+            />
+          </div>
+        )}
+      </AnimatePresence>
     </PageTransition>
   );
 }

@@ -73,6 +73,7 @@ export function TopicDrawer() {
   const [status, setStatus] = useState<TopicStatus>("A Estudar");
   const [priority, setPriority] = useState<number>(1);
   const [professor, setProfessor] = useState("");
+  const [progressBookmark, setProgressBookmark] = useState("");
   const [strategyNotes, setStrategyNotes] = useState("");
   const [saving, setSaving] = useState(false);
   const [confirmDelete, setConfirmDelete] = useState(false);
@@ -82,6 +83,7 @@ export function TopicDrawer() {
     setStatus(topic.status);
     setPriority(topic.priority);
     setProfessor(topic.professor);
+    setProgressBookmark(topic.progressBookmark || "");
     setStrategyNotes(topic.strategyNotes);
     setConfirmDelete(false);
   }, [topic]);
@@ -99,7 +101,13 @@ export function TopicDrawer() {
     if (!topic) return;
     setSaving(true);
     try {
-      await patchTopic(topic.id, { status, priority, professor, strategyNotes });
+      await patchTopic(topic.id, {
+        status,
+        priority,
+        professor,
+        progressBookmark,
+        strategyNotes,
+      });
       notify("Alterações salvas.", "success");
     } finally {
       setSaving(false);
@@ -148,15 +156,16 @@ export function TopicDrawer() {
             <div className="px-7 py-4 border-b border-[#0F3D31] bg-[#164E3F] flex items-start justify-between gap-4">
               <div className="space-y-1 min-w-0">
                 <div className="flex items-center gap-2 flex-wrap text-xs">
-                  <span className="font-bold text-white bg-white/15 px-2 py-0.5 rounded-md">
+                  <span className="font-mono font-bold text-white bg-white/15 px-2 py-0.5 rounded-md">
                     {topic.code}
                   </span>
-                  <span className="text-[#C8E4DA]">•</span>
-                  <span className="text-[#E6F4EE] font-medium">
+                  <span className="text-[#E6F4EE] font-medium px-2 py-0.5 rounded-md bg-white/10">
                     {PRIORITY_LABELS[topic.priority] ?? `P${topic.priority}`}
                   </span>
-                  <span className="text-[#C8E4DA]">•</span>
-                  <span className="px-2 py-0.5 rounded-md bg-white text-[#164E3F] font-semibold">
+                  <span
+                    data-keep-light="true"
+                    className="px-2 py-0.5 rounded-md bg-white text-[#164E3F] font-semibold"
+                  >
                     {topic.status}
                   </span>
                 </div>
@@ -164,7 +173,7 @@ export function TopicDrawer() {
                   {topic.title}
                 </h2>
                 <p className="text-[13px] text-[#C8E4DA]">
-                  {topic.discipline} • {topic.wave.split(" - ")[0]}
+                  {topic.discipline} — {topic.wave.split(" - ")[0]}
                 </p>
               </div>
               <button
@@ -443,6 +452,19 @@ export function TopicDrawer() {
 
                     <div>
                       <label className="text-[12.5px] font-semibold text-[#2B3445]">
+                        Onde parei no material
+                      </label>
+                      <input
+                        type="text"
+                        value={progressBookmark}
+                        onChange={(e) => setProgressBookmark(e.target.value)}
+                        placeholder="Ex: PDF 02, pág. 47 / Vídeo 4 (18:30)"
+                        className="mt-1.5 w-full px-3.5 py-2.5 text-[13.5px] bg-white border border-[#DCE1EA] rounded-xl focus:outline-none focus:border-[#164E3F]"
+                      />
+                    </div>
+
+                    <div>
+                      <label className="text-[12.5px] font-semibold text-[#2B3445]">
                         Observações / Estratégia
                       </label>
                       <textarea
@@ -480,8 +502,8 @@ export function TopicDrawer() {
                                   {formatMinutes(s.durationMinutes)}
                                 </span>
                                 {s.questionsDone > 0 && (
-                                  <span className="tabular-nums text-[#5E687B]">
-                                    • {s.questionsCorrect}/{s.questionsDone} (
+                                  <span className="font-mono tabular-nums text-[#5E687B]">
+                                    {s.questionsCorrect}/{s.questionsDone} (
                                     {getAccuracy(s.questionsDone, s.questionsCorrect)}%)
                                   </span>
                                 )}

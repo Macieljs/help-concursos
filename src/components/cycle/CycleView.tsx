@@ -8,6 +8,7 @@ import {
   ArrowUpToLine,
   SlidersHorizontal,
   Check,
+  Bookmark,
 } from "lucide-react";
 import { clsx } from "clsx";
 import { useStudy } from "../StudyProvider";
@@ -234,38 +235,51 @@ export function CycleView() {
                 animate={{ opacity: 1, y: 0 }}
                 exit={{ opacity: 0, y: -6 }}
                 transition={{ duration: 0.22, ease: EASE_CALM }}
-                className="w-full p-7 rounded-2xl bg-[#EDF7F3] border border-[#C5E2D7] surface-elevated card-hover-accent flex flex-col justify-between gap-5"
+                className="w-full p-7 rounded-2xl bg-[#164E3F] border border-[#0F3D31] shadow-[0_14px_34px_rgba(22,78,63,0.18)] flex flex-col justify-between gap-5 text-white"
               >
                 <div className="space-y-4">
-                  <div className="flex flex-wrap items-center justify-between gap-2 text-[13.5px]">
-                    <span className="inline-flex items-center gap-2 font-semibold text-[#144A3C]">
-                      <span className="w-2 h-2 rounded-full bg-[#164E3F]" />
+                  <div className="flex flex-wrap items-center justify-between gap-2 text-[13px]">
+                    <span className="inline-flex items-center gap-2 font-semibold text-[#E4F4EE]">
+                      <span className="w-2 h-2 rounded-full bg-[#6EE7B7]" />
                       {spotlightBlock.completedInRound
                         ? `Concluído na Volta ${cycle.roundNumber}`
-                        : `Bloco da vez • Volta ${cycle.roundNumber}`}
+                        : `Foco atual (Volta ${cycle.roundNumber})`}
                     </span>
-                    <span className="tabular-nums text-[#356355]">
-                      {spotlightBlock.topic.code} •{" "}
-                      {formatHours(spotlightBlock.topic.studiedHours)} /{" "}
-                      {formatHours(spotlightBlock.topic.estimatedHours)}
+                    <span className="font-mono tabular-nums text-[#C8E4DA] flex items-center gap-2">
+                      <span>{spotlightBlock.topic.code}</span>
+                      <span>
+                        {formatHours(spotlightBlock.topic.studiedHours)} /{" "}
+                        {formatHours(spotlightBlock.topic.estimatedHours)}
+                      </span>
                     </span>
                   </div>
 
                   <div className="space-y-1.5">
-                    <div className="text-[13.5px] font-semibold text-[#2E6252]">
+                    <div className="text-[13.5px] font-semibold text-[#A7D3C5]">
                       {spotlightBlock.discipline}
                     </div>
                     <button
                       type="button"
                       onClick={() => openTopicDrawer(spotlightBlock.topic.id)}
-                      className="text-left text-[22px] font-bold text-[#1F2937] hover:text-[#164E3F] transition-colors cursor-pointer leading-snug"
+                      className="text-left text-[22px] font-extrabold tracking-[-0.025em] text-white hover:text-[#D5EFE5] transition-colors cursor-pointer leading-snug"
                     >
                       {spotlightBlock.topic.title}
                     </button>
                     {spotlightBlock.topic.strategyNotes && (
-                      <p className="text-[14.5px] text-[#3B594F] max-w-[65ch] leading-relaxed pt-0.5">
+                      <p className="text-[14.5px] text-[#C8E4DA] max-w-[65ch] leading-relaxed pt-0.5">
                         {spotlightBlock.topic.strategyNotes}
                       </p>
+                    )}
+                    {spotlightBlock.topic.progressBookmark && (
+                      <div className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-white/12 border border-white/15 text-xs font-medium text-[#E4F4EE] mt-1">
+                        <Bookmark className="w-3.5 h-3.5 text-[#6EE7B7] shrink-0" />
+                        <span className="truncate">
+                          Onde parei:{" "}
+                          <strong className="font-mono text-white">
+                            {spotlightBlock.topic.progressBookmark}
+                          </strong>
+                        </span>
+                      </div>
                     )}
                   </div>
 
@@ -280,27 +294,31 @@ export function CycleView() {
                             )
                           : 0
                       }
-                      trackClass="bg-[#D4EAE1]"
-                      heightClass="h-2"
+                      colorClass="bg-[#6EE7B7]"
+                      trackClass="bg-white/15"
+                      heightClass="h-1.5"
                     />
-                    <div className="flex items-center justify-between text-xs text-[#356355]">
+                    <div className="flex items-center justify-between text-xs text-[#C8E4DA]">
                       <span>
                         {spotlightBlock.pendingTopicsCount} assuntos pendentes nesta disciplina
                       </span>
                       {spotlightBlock.topic.questionsDone > 0 && (
-                        <AccuracyPill
-                          done={spotlightBlock.topic.questionsDone}
-                          correct={spotlightBlock.topic.questionsCorrect}
-                          target={settings.accuracyTarget}
-                        />
+                        <span className="font-mono font-semibold px-2 py-0.5 rounded-full bg-white/15 text-white">
+                          {Math.round(
+                            (spotlightBlock.topic.questionsCorrect /
+                              spotlightBlock.topic.questionsDone) *
+                              100
+                          )}
+                          % acerto
+                        </span>
                       )}
                     </div>
                   </div>
                 </div>
 
-                <div className="flex flex-wrap items-center gap-2.5 pt-2">
+                <div className="flex flex-wrap items-center gap-2.5 pt-3 border-t border-white/15">
                   <TactileButton
-                    variant="primary"
+                    variant="onDark"
                     size="md"
                     onClick={() =>
                       openLogModal({ topicId: spotlightBlock.topic.id })
@@ -311,7 +329,7 @@ export function CycleView() {
                   </TactileButton>
                   {!spotlightBlock.completedInRound && (
                     <TactileButton
-                      variant="secondary"
+                      variant="onDarkGhost"
                       size="md"
                       onClick={() => handleSkip(spotlightBlock)}
                     >
@@ -319,14 +337,13 @@ export function CycleView() {
                       Pular bloco
                     </TactileButton>
                   )}
-                  <TactileButton
-                    variant="ghost"
-                    size="md"
+                  <button
+                    type="button"
                     onClick={() => openTopicDrawer(spotlightBlock.topic.id)}
-                    className="ml-auto text-[#144A3C] hover:bg-[#DDF0E8]"
+                    className="ml-auto text-[13.5px] font-semibold text-[#C8E4DA] hover:text-white transition-colors cursor-pointer"
                   >
-                    Detalhes
-                  </TactileButton>
+                    Detalhes →
+                  </button>
                 </div>
               </motion.div>
             </AnimatePresence>
@@ -340,11 +357,11 @@ export function CycleView() {
 
       {/* Discipline Blocks of the Current Round */}
       <div className="space-y-3">
-        <div className="flex items-center justify-between text-[13.5px] text-[#6E7789]">
-          <span className="font-bold text-[#2B3445]">
+        <div className="flex items-center justify-between text-[13.5px] text-[#4B5563]">
+          <span className="font-bold tracking-[-0.015em] text-[#0F1419]">
             Blocos da Volta {cycle.roundNumber} ({cycle.completedCount}/{cycle.totalCount})
           </span>
-          <span>Cada bloco representa ~{formatMinutes(settings.defaultBlockMinutes)}</span>
+          <span className="font-mono text-xs">Cada bloco ~{formatMinutes(settings.defaultBlockMinutes)}</span>
         </div>
 
         <div className="space-y-2.5">
@@ -394,12 +411,12 @@ export function CycleView() {
                         </span>
                       )}
                     </div>
-                    <div className="text-[15.5px] font-semibold text-[#2B3445] truncate">
+                    <div className="text-[15.5px] font-bold tracking-[-0.015em] text-[#0F1419] truncate">
                       {block.topic.title}
                     </div>
-                    <div className="text-[13px] text-[#5E687B] truncate">
-                      {block.topic.code} •{" "}
-                      <span className="tabular-nums">
+                    <div className="font-mono text-[12.5px] text-[#4B5563] truncate flex items-center gap-2.5">
+                      <span>{block.topic.code}</span>
+                      <span className="tabular-nums text-[#6B7280]">
                         {formatHours(block.topic.studiedHours)} /{" "}
                         {formatHours(block.topic.estimatedHours)}
                       </span>

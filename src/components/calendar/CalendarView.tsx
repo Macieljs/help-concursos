@@ -332,7 +332,7 @@ export function CalendarView() {
                       projectedTopic && (
                         <div className="p-2 rounded-xl border border-dashed border-[#E6E9EF] space-y-0.5 opacity-75">
                           <div className="text-[10px] text-[#8C95A6]">
-                            Ciclo • ~{formatHours(dynamicDailySuggestionHours)}
+                            Ciclo (~{formatHours(dynamicDailySuggestionHours)})
                           </div>
                           <div className="text-[11px] text-[#5E687B] line-clamp-1">
                             {projectedTopic.code} — {projectedTopic.title}

@@ -109,7 +109,7 @@ export function SyllabusView() {
       .replace(/[^a-z0-9]+/g, "-")
       .replace(/(^-|-$)/g, "");
     a.href = url;
-    a.download = `cadencia-${slug || "edital"}-${new Date().toISOString().slice(0, 10)}.csv`;
+    a.download = `help-concursos-${slug || "edital"}-${new Date().toISOString().slice(0, 10)}.csv`;
     a.click();
     URL.revokeObjectURL(url);
     notify("CSV exportado.");
@@ -121,7 +121,7 @@ export function SyllabusView() {
     const url = URL.createObjectURL(blob);
     const a = document.createElement("a");
     a.href = url;
-    a.download = "modelo-edital-cadencia.csv";
+    a.download = "modelo-edital-help-concursos.csv";
     a.click();
     URL.revokeObjectURL(url);
     notify("Modelo CSV baixado!", "info");

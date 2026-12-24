@@ -1,4 +1,4 @@
-# Cadência — Ciclo de Estudos para Concursos
+# Help Concursos (HC) — Ciclo de Estudos para Concursos
 
 Aplicativo clean (estética **Notion + rosa suave**) reutilizável para **múltiplos concursos**, focado em **ciclo de estudos flexível por disciplina**, **revisões clássicas (`24h → 7d → 15d → 30d`)**, **caderno de erros**, **calendário semanal/mensal** e **dashboards de questões**.
 

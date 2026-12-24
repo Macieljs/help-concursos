@@ -41,15 +41,22 @@ interface QuickLogPreset {
   topicId?: string;
   studyDate?: string;
   sessionType?: SessionType;
+  durationMinutes?: number;
 }
 
 export type ToastKind = "success" | "warning" | "error" | "info";
+
+export interface ToastAction {
+  label: string;
+  onClick: () => void;
+}
 
 interface ToastMessage {
   id: string;
   text: string;
   detail?: string;
   kind: ToastKind;
+  action?: ToastAction;
 }
 
 interface StudyContextValue {
@@ -83,6 +90,8 @@ interface StudyContextValue {
       questionSummary?: string;
       correction?: string;
       cause?: ErrorCause;
+      questionUrl?: string;
+      imageData?: string | null;
       resolved?: boolean;
       incrementReview?: boolean;
     }
@@ -99,12 +108,18 @@ interface StudyContextValue {
   openErrorModal: (topicId?: string) => void;
   closeErrorModal: () => void;
   examModalOpen: boolean;
-  openExamModal: () => void;
+  editingExam: Exam | null;
+  openExamModal: (exam?: Exam) => void;
   closeExamModal: () => void;
   selectedTopicId: string | null;
   openTopicDrawer: (topicId: string) => void;
   closeTopicDrawer: () => void;
-  notify: (text: string, kind?: ToastKind, detail?: string) => void;
+  notify: (
+    text: string,
+    kind?: ToastKind,
+    detail?: string,
+    action?: ToastAction
+  ) => void;
 }
 
 const ACTIVE_EXAM_STORAGE_KEY = "cadencia:activeExamId";
@@ -130,6 +145,7 @@ export function StudyProvider({ children }: { children: React.ReactNode }) {
     undefined
   );
   const [examModalOpen, setExamModalOpen] = useState(false);
+  const [editingExam, setEditingExam] = useState<Exam | null>(null);
   const [selectedTopicId, setSelectedTopicId] = useState<string | null>(null);
   const [toasts, setToasts] = useState<ToastMessage[]>([]);
   const activeExamIdRef = useRef<string>(DEFAULT_EXAM.id);
@@ -165,10 +181,21 @@ export function StudyProvider({ children }: { children: React.ReactNode }) {
   }, []);
 
   const notify = useCallback(
-    (text: string, kind: ToastKind = "success", detail?: string) => {
+    (
+      text: string,
+      kind: ToastKind = "success",
+      detail?: string,
+      action?: ToastAction
+    ) => {
       const id = `${Date.now()}-${Math.random()}`;
-      setToasts((prev) => [...prev.slice(-2), { id, text, detail, kind }]);
-      const ttl = kind === "error" ? 5500 : kind === "warning" ? 4500 : 3400;
+      setToasts((prev) => [...prev.slice(-2), { id, text, detail, kind, action }]);
+      const ttl = action
+        ? 7500
+        : kind === "error"
+        ? 5500
+        : kind === "warning"
+        ? 4500
+        : 3400;
       setTimeout(() => {
         setToasts((prev) => prev.filter((t) => t.id !== id));
       }, ttl);
@@ -387,17 +414,37 @@ export function StudyProvider({ children }: { children: React.ReactNode }) {
         setTopics((prev) => prev.map((t) => (t.id === topic.id ? topic : t)));
 
         const stageLabel = REVIEW_STAGE_META[topic.reviewStage]?.label;
-        const detail =
+        const baseDetail =
           input.sessionType === "revisao"
             ? topic.nextReviewAt
               ? `Próxima revisão em ${topic.nextReviewAt.split("-").reverse().slice(0, 2).join("/")} (${stageLabel}).`
               : "Revisão registrada."
             : input.markTheoryCompleted && topic.nextReviewAt
-            ? "Teoria concluída • Revisão 24h agendada."
+            ? "Teoria concluída — revisão de 24h agendada."
             : topic.status === "Em Andamento"
             ? "Disciplina avançou no ciclo; assunto mantido em andamento."
             : undefined;
-        notify(`Estudo salvo em ${topic.code}`, "success", detail);
+
+        const wrongCount = Math.max(0, input.questionsDone - input.questionsCorrect);
+        if (wrongCount > 0) {
+          const errorPrompt = `Você errou ${wrongCount} ${
+            wrongCount === 1 ? "questão" : "questões"
+          }.`;
+          notify(
+            `Estudo salvo em ${topic.code}`,
+            "success",
+            baseDetail ? `${baseDetail} ${errorPrompt}` : errorPrompt,
+            {
+              label: "Anotar no caderno",
+              onClick: () => {
+                setErrorModalTopicId(topic.id);
+                setErrorModalOpen(true);
+              },
+            }
+          );
+        } else {
+          notify(`Estudo salvo em ${topic.code}`, "success", baseDetail);
+        }
       } catch (err) {
         if (isNetworkError(err)) {
           const msg = "Sem conexão para salvar a sessão. Tente novamente.";
@@ -553,6 +600,8 @@ export function StudyProvider({ children }: { children: React.ReactNode }) {
         questionSummary?: string;
         correction?: string;
         cause?: ErrorCause;
+        questionUrl?: string;
+        imageData?: string | null;
         resolved?: boolean;
         incrementReview?: boolean;
       }
@@ -718,12 +767,14 @@ export function StudyProvider({ children }: { children: React.ReactNode }) {
     setErrorModalOpen(false);
   }, []);
 
-  const openExamModal = useCallback(() => {
+  const openExamModal = useCallback((exam?: Exam) => {
+    setEditingExam(exam ?? null);
     setExamModalOpen(true);
   }, []);
 
   const closeExamModal = useCallback(() => {
     setExamModalOpen(false);
+    setEditingExam(null);
   }, []);
 
   const openTopicDrawer = useCallback((topicId: string) => {
@@ -770,6 +821,7 @@ export function StudyProvider({ children }: { children: React.ReactNode }) {
       openErrorModal,
       closeErrorModal,
       examModalOpen,
+      editingExam,
       openExamModal,
       closeExamModal,
       selectedTopicId,
@@ -812,6 +864,7 @@ export function StudyProvider({ children }: { children: React.ReactNode }) {
       openErrorModal,
       closeErrorModal,
       examModalOpen,
+      editingExam,
       openExamModal,
       closeExamModal,
       selectedTopicId,
@@ -875,6 +928,18 @@ export function StudyProvider({ children }: { children: React.ReactNode }) {
                     <div className="text-xs text-[#5E687B] mt-0.5 leading-snug">
                       {t.detail}
                     </div>
+                  )}
+                  {t.action && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        t.action?.onClick();
+                        dismissToast(t.id);
+                      }}
+                      className="mt-2 inline-flex items-center px-2.5 py-1 rounded-lg bg-[#EDF7F3] hover:bg-[#DEF0E9] border border-[#C5E2D7] text-xs font-semibold text-[#144A3C] transition-colors cursor-pointer"
+                    >
+                      {t.action.label}
+                    </button>
                   )}
                 </div>
                 <button

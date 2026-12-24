@@ -2,7 +2,7 @@
 
 import React, { useEffect, useRef, useState } from "react";
 import { AnimatePresence, motion } from "framer-motion";
-import { ChevronDown, Check, Plus, Trash2 } from "lucide-react";
+import { ChevronDown, Check, Plus, Trash2, Pencil } from "lucide-react";
 import { clsx } from "clsx";
 import { useStudy } from "./StudyProvider";
 import { TRANSITION_FAST } from "./ui/MotionPrimitives";
@@ -36,9 +36,13 @@ export function ExamSwitcher() {
           <div className="text-[13.5px] font-bold text-[#2B3445] truncate">
             {activeExam.name}
           </div>
-          <div className="text-[11.5px] text-[#6E7789] truncate">
-            {activeExam.board}
-            {activeExam.examDate ? ` • ${activeExam.examDate.split("-").reverse().join("/")}` : ""}
+          <div className="text-[11.5px] text-[#6E7789] truncate flex items-center gap-2">
+            <span>{activeExam.board}</span>
+            {activeExam.examDate && (
+              <span className="font-mono text-[11px]">
+                {activeExam.examDate.split("-").reverse().join("/")}
+              </span>
+            )}
           </div>
         </div>
         <ChevronDown
@@ -114,10 +118,22 @@ export function ExamSwitcher() {
                         </button>
                       </div>
                     ) : (
-                      <div className="flex items-center gap-1 shrink-0">
+                      <div className="flex items-center gap-0.5 shrink-0">
                         {isActive && (
-                          <Check className="w-3.5 h-3.5 text-[#164E3F]" />
+                          <Check className="w-3.5 h-3.5 text-[#164E3F] mr-0.5" />
                         )}
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setOpen(false);
+                            openExamModal(exam);
+                          }}
+                          aria-label={`Editar ${exam.name}`}
+                          title="Editar nome, banca ou data"
+                          className="p-1 text-[#8490A0] hover:text-[#164E3F] cursor-pointer"
+                        >
+                          <Pencil className="w-3.5 h-3.5" />
+                        </button>
                         {exams.length > 1 && (
                           <button
                             type="button"
@@ -135,7 +151,18 @@ export function ExamSwitcher() {
               })}
             </div>
 
-            <div className="pt-1 border-t border-[#ECEEF2]">
+            <div className="pt-1 border-t border-[#ECEEF2] space-y-0.5">
+              <button
+                type="button"
+                onClick={() => {
+                  setOpen(false);
+                  openExamModal(activeExam);
+                }}
+                className="w-full px-2.5 py-2 rounded-xl text-[13px] font-medium text-[#4B5563] hover:text-[#0F1419] hover:bg-[#F3F6F5] flex items-center gap-2 transition-colors cursor-pointer"
+              >
+                <Pencil className="w-3.5 h-3.5" />
+                Editar concurso atual
+              </button>
               <button
                 type="button"
                 onClick={() => {

@@ -138,6 +138,7 @@ export function parseTopicsFromCSV(
         reviewStage,
         nextReviewAt,
         strategyNotes,
+        progressBookmark: "",
         cycleOrder: (index + 1) * 10,
         lastStudiedAt: null,
       };

@@ -1,20 +1,27 @@
 import type { Metadata } from "next";
-import { Nunito_Sans } from "next/font/google";
+import { Plus_Jakarta_Sans, JetBrains_Mono } from "next/font/google";
 import "./globals.css";
 import { StudyProvider } from "@/components/StudyProvider";
 import { AppShell } from "@/components/AppShell";
 
-const nunitoSans = Nunito_Sans({
+const plusJakarta = Plus_Jakarta_Sans({
   subsets: ["latin"],
-  weight: ["400", "500", "600", "700"],
-  variable: "--font-nunito-sans",
+  weight: ["400", "500", "600", "700", "800"],
+  variable: "--font-plus-jakarta",
+  display: "swap",
+});
+
+const jetbrainsMono = JetBrains_Mono({
+  subsets: ["latin"],
+  weight: ["500", "600"],
+  variable: "--font-jetbrains-mono",
   display: "swap",
 });
 
 export const metadata: Metadata = {
-  title: "Cadência — Ciclo de Estudos para Concursos",
+  title: "Help Concursos — Ciclo de Estudos",
   description:
-    "Organize múltiplos concursos com ciclo de estudos flexível, revisões 24h/7d/15d/30d, calendário, caderno de erros e desempenho em questões.",
+    "Help Concursos (HC): organize múltiplos concursos com ciclo de estudos flexível, revisões adaptativas, calendário, cronômetro e caderno de erros.",
 };
 
 export default function RootLayout({
@@ -23,8 +30,19 @@ export default function RootLayout({
   children: React.ReactNode;
 }>) {
   return (
-    <html lang="pt-BR" className={nunitoSans.variable}>
-      <body className="font-sans antialiased bg-white text-[#2B3445]">
+    <html
+      lang="pt-BR"
+      suppressHydrationWarning
+      className={`${plusJakarta.variable} ${jetbrainsMono.variable}`}
+    >
+      <head>
+        <script
+          dangerouslySetInnerHTML={{
+            __html: `(function(){try{if(localStorage.getItem("hc:theme")==="dark"){document.documentElement.classList.add("dark");}}catch(e){}})();`,
+          }}
+        />
+      </head>
+      <body className="font-sans antialiased bg-white text-[#0F1419]">
         <StudyProvider>
           <AppShell>{children}</AppShell>
         </StudyProvider>

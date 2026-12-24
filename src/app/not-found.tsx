@@ -14,7 +14,7 @@ export default function NotFound() {
             Página não encontrada
           </h1>
           <p className="text-[14px] text-[#556070]">
-            O endereço que você tentou abrir não existe no Cadência.
+            O endereço que você tentou abrir não existe no Help Concursos.
           </p>
         </div>
         <div className="pt-1">

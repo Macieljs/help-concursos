@@ -17,6 +17,7 @@ import {
   Menu,
   X,
   ChevronRight,
+  BarChart3,
 } from "lucide-react";
 import { clsx } from "clsx";
 import { useStudy } from "./StudyProvider";
@@ -25,6 +26,9 @@ import { ErrorNoteModal } from "./ErrorNoteModal";
 import { NewExamModal } from "./NewExamModal";
 import { ExamSwitcher } from "./ExamSwitcher";
 import { TopicDrawer } from "./TopicDrawer";
+import { StudyTimer } from "./StudyTimer";
+import { ThemeToggle } from "./ThemeToggle";
+import { BrandLogo } from "./ui/BrandLogo";
 import {
   AnimatedProgressBar,
   EASE_CALM,
@@ -40,6 +44,7 @@ const NAV_ITEMS = [
   { href: "/revisoes", label: "Revisões", mobileLabel: "Revisões", icon: RotateCcw },
   { href: "/erros", label: "Caderno de erros", mobileLabel: "Erros", icon: BookmarkX },
   { href: "/edital", label: "Edital", mobileLabel: "Edital", icon: BookOpen },
+  { href: "/desempenho", label: "Meu desempenho", mobileLabel: "Perfil", icon: BarChart3 },
 ];
 
 export function AppShell({ children }: { children: React.ReactNode }) {
@@ -55,6 +60,10 @@ export function AppShell({ children }: { children: React.ReactNode }) {
     isOffline,
     refresh,
     openLogModal,
+    logModalOpen,
+    errorModalOpen,
+    examModalOpen,
+    selectedTopicId,
   } = useStudy();
 
   const [menuOpen, setMenuOpen] = useState(false);
@@ -82,10 +91,16 @@ export function AppShell({ children }: { children: React.ReactNode }) {
     [pathname]
   );
 
-  // Close lateral menu automatically on route navigation
+  // Close lateral menu automatically on route navigation, exam switch, or modal open
   useEffect(() => {
     setMenuOpen(false);
-  }, [pathname]);
+  }, [pathname, activeExam.id]);
+
+  useEffect(() => {
+    if (logModalOpen || errorModalOpen || examModalOpen || selectedTopicId) {
+      setMenuOpen(false);
+    }
+  }, [logModalOpen, errorModalOpen, examModalOpen, selectedTopicId]);
 
   // Keyboard shortcuts: Esc closes lateral menu; 'm' toggles it when not typing
   useEffect(() => {
@@ -117,7 +132,10 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   }, [menuOpen]);
 
   return (
-    <div className="min-h-screen flex flex-col bg-white text-[#2B3445]">
+    <div
+      data-app-shell="true"
+      className="min-h-screen flex flex-col bg-white text-[#2B3445]"
+    >
       {/* Unified Deep Forest Green Top Header */}
       <header className="sticky top-0 z-30 h-16 bg-[#164E3F] border-b border-[#0F3D31] shadow-[0_2px_12px_rgba(22,78,63,0.16)] select-none">
         <div className="max-w-[1280px] mx-auto h-full px-4 sm:px-8 flex items-center justify-between gap-3">
@@ -135,11 +153,12 @@ export function AppShell({ children }: { children: React.ReactNode }) {
             </button>
 
             <Link href="/" className="flex items-center gap-2.5 group shrink-0">
-              <div className="w-8 h-8 rounded-lg bg-white flex items-center justify-center shadow-[0_2px_6px_rgba(0,0,0,0.15)] transition-transform duration-150 group-hover:scale-[1.04]">
-                <span className="text-[#164E3F] font-extrabold text-sm">C</span>
-              </div>
+              <BrandLogo
+                variant="onDark"
+                className="w-8 h-8 transition-transform duration-150 group-hover:scale-[1.06]"
+              />
               <span className="text-[17px] font-bold tracking-[-0.015em] text-white">
-                Cadência
+                Help Concursos
               </span>
             </Link>
 
@@ -151,8 +170,8 @@ export function AppShell({ children }: { children: React.ReactNode }) {
             </div>
           </div>
 
-          {/* Right: Active Exam Quick Pill + Review Badge + Primary CTA */}
-          <div className="flex items-center gap-2.5 shrink-0">
+          {/* Right: Active Exam Quick Pill + Review Badge + Timer + Theme + Primary CTA */}
+          <div className="flex items-center gap-2 sm:gap-2.5 shrink-0">
             <button
               type="button"
               onClick={() => setMenuOpen(true)}
@@ -170,11 +189,17 @@ export function AppShell({ children }: { children: React.ReactNode }) {
               >
                 <RotateCcw className="w-3.5 h-3.5" />
                 <span>Revisões</span>
-                <span className="px-1.5 py-0.5 rounded-full bg-white text-[#164E3F] text-[11px] font-bold tabular-nums leading-none">
+                <span
+                  data-keep-light="true"
+                  className="px-1.5 py-0.5 rounded-full bg-white text-[#164E3F] text-[11px] font-bold tabular-nums leading-none"
+                >
                   {reviewDueCount}
                 </span>
               </Link>
             )}
+
+            <StudyTimer />
+            <ThemeToggle />
 
             <TactileButton
               variant="onDark"
@@ -225,19 +250,10 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                   onClick={() => setMenuOpen(false)}
                   className="flex items-center gap-2.5"
                 >
-                  <div className="w-8 h-8 rounded-lg bg-white flex items-center justify-center shadow-[0_2px_6px_rgba(0,0,0,0.15)]">
-                    <span className="text-[#164E3F] font-extrabold text-sm">
-                      C
-                    </span>
-                  </div>
-                  <div>
-                    <div className="text-[16px] font-bold text-white leading-tight">
-                      Cadência
-                    </div>
-                    <div className="text-[11.5px] text-[#C8E4DA] leading-tight">
-                      Menu principal
-                    </div>
-                  </div>
+                  <BrandLogo variant="onDark" className="w-8 h-8 shrink-0" />
+                  <span className="text-[16.5px] font-bold tracking-[-0.015em] text-white">
+                    Help Concursos
+                  </span>
                 </Link>
                 <button
                   type="button"
@@ -312,10 +328,6 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                   percent={metrics.weeklyGoalPct}
                   heightClass="h-1.5"
                 />
-                <div className="text-[11.5px] text-[#8490A0] pt-0.5">
-                  Atalhos: <kbd className="font-semibold text-[#556070]">M</kbd> menu •{" "}
-                  <kbd className="font-semibold text-[#556070]">N</kbd> registrar
-                </div>
               </div>
             </motion.aside>
           </div>

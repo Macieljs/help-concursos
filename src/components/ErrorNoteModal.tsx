@@ -1,8 +1,8 @@
 "use client";
 
-import React, { useEffect, useMemo, useState } from "react";
+import React, { useEffect, useMemo, useRef, useState } from "react";
 import { AnimatePresence, motion } from "framer-motion";
-import { X, AlertCircle } from "lucide-react";
+import { X, AlertCircle, ImagePlus, Link2, Trash2 } from "lucide-react";
 import { clsx } from "clsx";
 import { useStudy } from "./StudyProvider";
 import { ERROR_CAUSE_LABELS, ErrorCause } from "@/lib/types";
@@ -20,6 +20,52 @@ const CAUSES: ErrorCause[] = [
   "falta_atencao",
 ];
 
+async function compressImageFile(file: File): Promise<string> {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onerror = () => reject(new Error("Não foi possível ler a imagem."));
+    reader.onload = () => {
+      const img = new Image();
+      img.onerror = () => reject(new Error("Arquivo de imagem inválido."));
+      img.onload = () => {
+        const maxW = 1200;
+        const maxH = 900;
+        let { width, height } = img;
+        const ratio = Math.min(1, maxW / width, maxH / height);
+        width = Math.max(1, Math.round(width * ratio));
+        height = Math.max(1, Math.round(height * ratio));
+
+        const canvas = document.createElement("canvas");
+        canvas.width = width;
+        canvas.height = height;
+        const ctx = canvas.getContext("2d");
+        if (!ctx) {
+          reject(new Error("Canvas indisponível no navegador."));
+          return;
+        }
+        ctx.fillStyle = "#ffffff";
+        ctx.fillRect(0, 0, width, height);
+        ctx.drawImage(img, 0, 0, width, height);
+
+        let dataUrl = canvas.toDataURL("image/webp", 0.8);
+        if (!dataUrl.startsWith("data:image/webp") || dataUrl.length > 450_000) {
+          dataUrl = canvas.toDataURL("image/jpeg", 0.78);
+        }
+        if (dataUrl.length > 550_000) {
+          dataUrl = canvas.toDataURL("image/jpeg", 0.62);
+        }
+        if (dataUrl.length > 580_000) {
+          reject(new Error("Print muito grande mesmo após compressão. Recorte uma área menor."));
+          return;
+        }
+        resolve(dataUrl);
+      };
+      img.src = String(reader.result);
+    };
+    reader.readAsDataURL(file);
+  });
+}
+
 export function ErrorNoteModal() {
   const {
     topics,
@@ -36,33 +82,84 @@ export function ErrorNoteModal() {
 
   const [topicId, setTopicId] = useState("");
   const [cause, setCause] = useState<ErrorCause>("pegadinha_banca");
+  const [questionUrl, setQuestionUrl] = useState("");
   const [questionSummary, setQuestionSummary] = useState("");
   const [correction, setCorrection] = useState("");
+  const [imageData, setImageData] = useState<string | null>(null);
+  const [compressing, setCompressing] = useState(false);
   const [saving, setSaving] = useState(false);
   const [formError, setFormError] = useState<string | null>(null);
+  const fileRef = useRef<HTMLInputElement | null>(null);
 
   useEffect(() => {
     if (!errorModalOpen) return;
     setTopicId(errorModalTopicId || activeTopics[0]?.id || "");
     setCause("pegadinha_banca");
+    setQuestionUrl("");
     setQuestionSummary("");
     setCorrection("");
+    setImageData(null);
     setFormError(null);
   }, [errorModalOpen, errorModalTopicId, activeTopics]);
+
+  async function processImageFile(file: File) {
+    if (!file.type.startsWith("image/")) {
+      setFormError("Envie apenas arquivos de imagem (PNG, JPG ou WebP).");
+      return;
+    }
+    if (file.size > 10 * 1024 * 1024) {
+      setFormError("A imagem selecionada excede 10MB.");
+      return;
+    }
+    setFormError(null);
+    setCompressing(true);
+    try {
+      const compressed = await compressImageFile(file);
+      setImageData(compressed);
+    } catch (err) {
+      setFormError(
+        err instanceof Error ? err.message : "Não foi possível processar o print."
+      );
+    } finally {
+      setCompressing(false);
+    }
+  }
+
+  function handlePaste(e: React.ClipboardEvent) {
+    const items = e.clipboardData?.items;
+    if (!items) return;
+    for (const item of Array.from(items)) {
+      if (item.type.startsWith("image/")) {
+        const file = item.getAsFile();
+        if (file) {
+          e.preventDefault();
+          void processImageFile(file);
+          return;
+        }
+      }
+    }
+  }
+
+  async function handleFileSelect(e: React.ChangeEvent<HTMLInputElement>) {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    await processImageFile(file);
+    if (fileRef.current) fileRef.current.value = "";
+  }
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
     setFormError(null);
     if (!topicId) {
-      setFormError("Selecione o assunto relacionado.");
+      setFormError("Selecione o assunto da questão.");
       return;
     }
     if (!questionSummary.trim()) {
-      setFormError("Descreva o erro ou o que a questão cobrou.");
+      setFormError("Descreva brevemente o erro ou o enunciado da questão.");
       return;
     }
     if (!correction.trim()) {
-      setFormError("Escreva a regra ou correção para revisar depois.");
+      setFormError("Escreva a regra ou correção para lembrar na revisão.");
       return;
     }
 
@@ -71,15 +168,15 @@ export function ErrorNoteModal() {
       await addErrorNote({
         topicId,
         cause,
-        questionSummary,
-        correction,
+        questionUrl: questionUrl.trim(),
+        questionSummary: questionSummary.trim(),
+        correction: correction.trim(),
+        imageData,
       });
       closeErrorModal();
     } catch (err) {
       setFormError(
-        err instanceof Error
-          ? err.message
-          : "Não foi possível salvar no caderno."
+        err instanceof Error ? err.message : "Não foi possível salvar o erro."
       );
     } finally {
       setSaving(false);
@@ -89,7 +186,10 @@ export function ErrorNoteModal() {
   return (
     <AnimatePresence>
       {errorModalOpen && (
-        <div className="fixed inset-0 z-[60] flex items-center justify-center p-4 sm:p-6">
+        <div
+          onPaste={handlePaste}
+          className="fixed inset-0 z-[60] flex items-center justify-center p-4 sm:p-6"
+        >
           <motion.div
             initial={{ opacity: 0 }}
             animate={{ opacity: 1 }}
@@ -104,7 +204,7 @@ export function ErrorNoteModal() {
             animate={{ opacity: 1, y: 0, scale: 1 }}
             exit={{ opacity: 0, y: 8, scale: 0.99 }}
             transition={{ duration: 0.22, ease: EASE_CALM }}
-            className="relative z-10 w-full max-w-4xl bg-white rounded-2xl border-2 border-[#164E3F]/65 ring-4 ring-[#1B2230]/10 shadow-[0_32px_90px_rgba(24,31,45,0.36),0_10px_28px_rgba(24,31,45,0.18)] max-h-[92vh] flex flex-col overflow-hidden"
+            className="relative z-10 w-full max-w-5xl bg-white rounded-2xl border-2 border-[#164E3F]/65 ring-4 ring-[#1B2230]/10 shadow-[0_32px_90px_rgba(24,31,45,0.36),0_10px_28px_rgba(24,31,45,0.18)] max-h-[92vh] flex flex-col overflow-hidden"
           >
             {/* Header */}
             <div className="px-7 py-4 border-b border-[#0F3D31] bg-[#164E3F] flex items-center justify-between gap-4">
@@ -113,14 +213,14 @@ export function ErrorNoteModal() {
                   Novo registro no Caderno de Erros
                 </h2>
                 <p className="text-[13px] text-[#C8E4DA]">
-                  Fica vinculado ao assunto para você revisar exatamente onde a banca tentou te derrubar.
+                  Fica vinculado ao assunto para revisão ativa. Dica: cole um print com Ctrl+V em qualquer lugar desta janela.
                 </p>
               </div>
               <button
                 type="button"
                 onClick={closeErrorModal}
                 aria-label="Fechar"
-                className="p-2 rounded-xl text-[#C8E4DA] hover:text-white hover:bg-white/15 transition-colors cursor-pointer"
+                className="p-2 rounded-xl text-[#C8E4DA] hover:text-white hover:bg-white/15 cursor-pointer"
               >
                 <X className="w-5 h-5" />
               </button>
@@ -131,11 +231,11 @@ export function ErrorNoteModal() {
               className="flex-1 overflow-y-auto flex flex-col"
             >
               <div className="p-7 grid grid-cols-1 lg:grid-cols-12 gap-7">
-                {/* Left: Assunto, Causa & O que errei */}
-                <div className="lg:col-span-6 space-y-5">
+                {/* Left: Assunto + Causa + Link/ID + Print */}
+                <div className="lg:col-span-6 space-y-4">
                   <div className="space-y-1.5">
                     <label className="text-[13.5px] font-semibold text-[#2B3445]">
-                      Assunto do Edital
+                      Assunto
                     </label>
                     <TopicCombobox
                       topics={activeTopics}
@@ -169,16 +269,77 @@ export function ErrorNoteModal() {
                       })}
                     </div>
                   </div>
+
+                  <div className="space-y-1.5">
+                    <label className="text-[13px] font-semibold text-[#2B3445] flex items-center gap-1.5">
+                      <Link2 className="w-3.5 h-3.5 text-[#556070]" />
+                      Link ou código da questão (opcional)
+                    </label>
+                    <input
+                      type="text"
+                      value={questionUrl}
+                      onChange={(e) => setQuestionUrl(e.target.value)}
+                      placeholder="Ex: https://tecconcursos.com.br/... ou Q2319481"
+                      className="w-full px-3.5 py-2.5 text-[13.5px] font-mono bg-white border border-[#DCE1EA] rounded-xl focus:outline-none focus:border-[#164E3F]"
+                    />
+                  </div>
+
+                  {/* Screenshot / Print Upload or Ctrl+V */}
+                  <div className="space-y-1.5">
+                    <div className="flex items-center justify-between">
+                      <label className="text-[13px] font-semibold text-[#2B3445]">
+                        Print da questão / código (opcional)
+                      </label>
+                      {imageData && (
+                        <button
+                          type="button"
+                          onClick={() => setImageData(null)}
+                          className="inline-flex items-center gap-1 text-xs font-medium text-[#B83B4E] hover:underline cursor-pointer"
+                        >
+                          <Trash2 className="w-3 h-3" />
+                          Remover print
+                        </button>
+                      )}
+                    </div>
+                    <input
+                      ref={fileRef}
+                      type="file"
+                      accept="image/*"
+                      onChange={handleFileSelect}
+                      className="hidden"
+                    />
+                    {imageData ? (
+                      <div className="rounded-xl border border-[#DCE1EA] bg-[#F8F9FB] p-2">
+                        <img
+                          src={imageData}
+                          alt="Preview do print da questão"
+                          className="max-h-36 w-full object-contain rounded-lg"
+                        />
+                      </div>
+                    ) : (
+                      <button
+                        type="button"
+                        onClick={() => fileRef.current?.click()}
+                        disabled={compressing}
+                        className="w-full px-4 py-3 rounded-xl border border-dashed border-[#C7D1DE] hover:border-[#164E3F] bg-[#F8F9FB] hover:bg-[#F4FAF7] text-[13px] text-[#556070] flex items-center justify-center gap-2 transition-colors cursor-pointer"
+                      >
+                        <ImagePlus className="w-4 h-4 text-[#164E3F]" />
+                        {compressing
+                          ? "Comprimindo print..."
+                          : "Cole com Ctrl+V ou clique para anexar imagem"}
+                      </button>
+                    )}
+                  </div>
                 </div>
 
                 {/* Right: Erro + Regra / Correção */}
-                <div className="lg:col-span-6 space-y-4">
+                <div className="lg:col-span-6 space-y-4 flex flex-col">
                   <div className="space-y-1.5">
                     <label className="text-[13.5px] font-semibold text-[#2B3445]">
                       O que a questão cobrou / onde errei
                     </label>
                     <textarea
-                      rows={3}
+                      rows={4}
                       value={questionSummary}
                       onChange={(e) => setQuestionSummary(e.target.value)}
                       placeholder="Ex: Marquei que método static em Java sofre sobrescrita (override) na subclasse..."
@@ -186,16 +347,16 @@ export function ErrorNoteModal() {
                     />
                   </div>
 
-                  <div className="space-y-1.5">
+                  <div className="space-y-1.5 flex-1 flex flex-col">
                     <label className="text-[13.5px] font-semibold text-[#2B3445]">
                       Regra / Correção para lembrar na revisão
                     </label>
                     <textarea
-                      rows={3}
+                      rows={5}
                       value={correction}
                       onChange={(e) => setCorrection(e.target.value)}
                       placeholder="Ex: Métodos static pertencem à classe — não há polimorfismo, ocorre method hiding!"
-                      className="w-full px-3.5 py-2.5 text-[14px] bg-[#F6F7F9] border border-[#DCE1EA] rounded-xl focus:outline-none focus:bg-white focus:border-[#164E3F] resize-none"
+                      className="w-full flex-1 min-h-[120px] px-3.5 py-2.5 text-[14px] bg-[#F6F7F9] border border-[#DCE1EA] rounded-xl focus:outline-none focus:bg-white focus:border-[#164E3F] resize-none"
                     />
                   </div>
                 </div>
@@ -226,7 +387,7 @@ export function ErrorNoteModal() {
                   type="submit"
                   variant="primary"
                   size="md"
-                  disabled={saving}
+                  disabled={saving || compressing}
                 >
                   {saving ? "Salvando..." : "Salvar no caderno"}
                 </TactileButton>

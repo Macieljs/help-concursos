@@ -68,7 +68,11 @@ async function readLocalStore(): Promise<LocalStore> {
 
     // Gracefully migrate legacy single-exam local JSON without losing any data
     const topics: Topic[] = Array.isArray(parsed.topics)
-      ? parsed.topics.map((t) => ({ ...t, examId: t.examId || fallbackExamId }))
+      ? parsed.topics.map((t) => ({
+          ...t,
+          examId: t.examId || fallbackExamId,
+          progressBookmark: t.progressBookmark ?? "",
+        }))
       : [];
 
     const sessions: StudySession[] = Array.isArray(parsed.sessions)
@@ -82,6 +86,8 @@ async function readLocalStore(): Promise<LocalStore> {
       ? parsed.errorNotes.map((e) => ({
           ...e,
           examId: e.examId || fallbackExamId,
+          questionUrl: e.questionUrl ?? "",
+          imageData: e.imageData ?? null,
         }))
       : [];
 
@@ -156,6 +162,7 @@ function mapTopicRow(row: typeof topicsTable.$inferSelect): Topic {
     reviewStage: row.reviewStage as ReviewStage,
     nextReviewAt: row.nextReviewAt ?? null,
     strategyNotes: row.strategyNotes,
+    progressBookmark: row.progressBookmark ?? "",
     cycleOrder: row.cycleOrder,
     lastStudiedAt: row.lastStudiedAt ?? null,
   };
@@ -185,6 +192,8 @@ function mapErrorNoteRow(row: typeof errorNotesTable.$inferSelect): ErrorNote {
     questionSummary: row.questionSummary,
     correction: row.correction,
     cause: row.cause as ErrorCause,
+    questionUrl: row.questionUrl ?? "",
+    imageData: row.imageData ?? null,
     resolved: row.resolved,
     reviewedCount: row.reviewedCount,
     createdAt: row.createdAt,
@@ -406,6 +415,7 @@ export async function createTopic(input: CreateTopicInput): Promise<Topic> {
     reviewStage: 0,
     nextReviewAt: null,
     strategyNotes: input.strategyNotes?.trim() || "",
+    progressBookmark: "",
     cycleOrder: 9999,
     lastStudiedAt: null,
   };
@@ -552,6 +562,7 @@ export interface UpdateTopicPatch {
   estimatedHours?: number;
   status?: TopicStatus;
   strategyNotes?: string;
+  progressBookmark?: string;
   cycleOrder?: number;
   nextReviewAt?: string | null;
   reviewStage?: ReviewStage;
@@ -585,6 +596,8 @@ function applyTopicPatch(
     updated.estimatedHours = Math.max(0, Number(patch.estimatedHours) || 0);
   if (patch.status !== undefined) updated.status = patch.status;
   if (patch.strategyNotes !== undefined) updated.strategyNotes = patch.strategyNotes;
+  if (patch.progressBookmark !== undefined)
+    updated.progressBookmark = patch.progressBookmark.trim();
   if (patch.cycleOrder !== undefined) updated.cycleOrder = patch.cycleOrder;
   if (patch.nextReviewAt !== undefined) updated.nextReviewAt = patch.nextReviewAt;
   if (patch.reviewStage !== undefined) updated.reviewStage = patch.reviewStage;
@@ -690,6 +703,9 @@ export async function createStudySession(
       updated.pages > 0
         ? Math.min(updated.pages, updated.pagesRead + pagesRead)
         : updated.pagesRead + pagesRead;
+    if (input.progressBookmark !== undefined) {
+      updated.progressBookmark = input.progressBookmark.trim();
+    }
     updated.lastStudiedAt = session.studiedAt;
 
     if (input.sessionType === "revisao" || input.advanceReview) {
@@ -915,6 +931,9 @@ export async function updateSettings(
 export async function createErrorNote(
   input: CreateErrorNoteInput
 ): Promise<ErrorNote> {
+  const questionUrl = input.questionUrl?.trim() || "";
+  const imageData = input.imageData?.trim() || null;
+
   if (!hasDatabaseUrl()) {
     const store = await readLocalStore();
     const topic = store.topics.find((t) => t.id === input.topicId);
@@ -926,6 +945,8 @@ export async function createErrorNote(
       questionSummary: input.questionSummary.trim(),
       correction: input.correction.trim(),
       cause: input.cause || "pegadinha_banca",
+      questionUrl,
+      imageData,
       resolved: false,
       reviewedCount: 0,
       createdAt: new Date().toISOString(),
@@ -950,6 +971,8 @@ export async function createErrorNote(
     questionSummary: input.questionSummary.trim(),
     correction: input.correction.trim(),
     cause: input.cause || "pegadinha_banca",
+    questionUrl,
+    imageData,
     resolved: false,
     reviewedCount: 0,
     createdAt: new Date().toISOString(),
@@ -964,6 +987,8 @@ export async function updateErrorNote(
     questionSummary?: string;
     correction?: string;
     cause?: ErrorCause;
+    questionUrl?: string;
+    imageData?: string | null;
     resolved?: boolean;
     incrementReview?: boolean;
   }
@@ -979,6 +1004,12 @@ export async function updateErrorNote(
         ? patch.correction.trim()
         : current.correction,
     cause: patch.cause ?? current.cause,
+    questionUrl:
+      patch.questionUrl !== undefined
+        ? patch.questionUrl.trim()
+        : current.questionUrl,
+    imageData:
+      patch.imageData !== undefined ? patch.imageData : current.imageData,
     resolved: patch.resolved !== undefined ? patch.resolved : current.resolved,
     reviewedCount: patch.incrementReview
       ? current.reviewedCount + 1

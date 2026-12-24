@@ -11,6 +11,14 @@ export async function PATCH(
   try {
     const { id } = await context.params;
     const body = await req.json();
+    if (typeof body.imageData === "string" && body.imageData.trim()) {
+      if (!body.imageData.startsWith("data:image/") || body.imageData.length > 600_000) {
+        return NextResponse.json(
+          { error: "Imagem inválida ou acima do limite permitido." },
+          { status: 400 }
+        );
+      }
+    }
     const updated = await updateErrorNote(id, body);
     if (!updated) {
       return NextResponse.json(

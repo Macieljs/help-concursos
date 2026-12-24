@@ -58,6 +58,7 @@ export function LogStudyModal() {
   const [questionsDone, setQuestionsDone] = useState("");
   const [questionsCorrect, setQuestionsCorrect] = useState("");
   const [pagesRead, setPagesRead] = useState("");
+  const [progressBookmark, setProgressBookmark] = useState("");
   const [notes, setNotes] = useState("");
   const [markTheoryCompleted, setMarkTheoryCompleted] = useState(false);
   const [rotateInCycle, setRotateInCycle] = useState(false);
@@ -66,23 +67,34 @@ export function LogStudyModal() {
 
   useEffect(() => {
     if (!logModalOpen) return;
-    setTopicId(logPreset.topicId || nextInCycle?.id || "");
+    const initialTopicId = logPreset.topicId || nextInCycle?.id || "";
+    const initialTopic = topics.find((t) => t.id === initialTopicId);
+    setTopicId(initialTopicId);
     setStudyDate(logPreset.studyDate || toDateKey());
-    setDurationMinutes(settings.defaultBlockMinutes || 90);
+    setDurationMinutes(
+      logPreset.durationMinutes || settings.defaultBlockMinutes || 90
+    );
     setSessionType(logPreset.sessionType || "teoria");
     setQuestionsDone("");
     setQuestionsCorrect("");
     setPagesRead("");
+    setProgressBookmark(initialTopic?.progressBookmark || "");
     setNotes("");
     setMarkTheoryCompleted(false);
     setRotateInCycle(false);
     setFormError(null);
-  }, [logModalOpen, logPreset, nextInCycle, settings.defaultBlockMinutes]);
+  }, [logModalOpen, logPreset, nextInCycle, settings.defaultBlockMinutes, topics]);
 
   const selectedTopic = useMemo(
     () => topics.find((t) => t.id === topicId),
     [topics, topicId]
   );
+
+  function handleSelectTopic(nextId: string) {
+    setTopicId(nextId);
+    const nextTopic = topics.find((t) => t.id === nextId);
+    setProgressBookmark(nextTopic?.progressBookmark || "");
+  }
 
   const qDoneNum = Number.parseInt(questionsDone || "0", 10) || 0;
   const qCorrectRaw = Number.parseInt(questionsCorrect || "0", 10) || 0;
@@ -123,6 +135,7 @@ export function LogStudyModal() {
         questionsDone: qDoneNum,
         questionsCorrect: qCorrectNum,
         pagesRead: Number.parseInt(pagesRead || "0", 10) || 0,
+        progressBookmark,
         notes,
         markTheoryCompleted,
         advanceReview: sessionType === "revisao",
@@ -156,7 +169,7 @@ export function LogStudyModal() {
             animate={{ opacity: 1, y: 0, scale: 1 }}
             exit={{ opacity: 0, y: 8, scale: 0.99 }}
             transition={{ duration: 0.22, ease: EASE_CALM }}
-            className="relative z-10 w-full max-w-5xl lg:h-[640px] max-h-[92vh] bg-white rounded-2xl border-2 border-[#164E3F]/65 ring-4 ring-[#1B2230]/10 shadow-[0_32px_90px_rgba(24,31,45,0.36),0_10px_28px_rgba(24,31,45,0.18)] flex flex-col overflow-hidden"
+            className="relative z-10 w-full max-w-5xl lg:h-[680px] max-h-[92vh] bg-white rounded-2xl border-2 border-[#164E3F]/65 ring-4 ring-[#1B2230]/10 shadow-[0_32px_90px_rgba(24,31,45,0.36),0_10px_28px_rgba(24,31,45,0.18)] flex flex-col overflow-hidden"
           >
             {/* Header */}
             <div className="px-7 py-4 border-b border-[#0F3D31] bg-[#164E3F] flex items-center justify-between gap-4">
@@ -197,7 +210,7 @@ export function LogStudyModal() {
                     <TopicCombobox
                       topics={activeTopics}
                       value={topicId}
-                      onChange={setTopicId}
+                      onChange={handleSelectTopic}
                     />
                   </div>
 
@@ -216,7 +229,7 @@ export function LogStudyModal() {
                             className={clsx(
                               "px-2.5 py-2.5 rounded-xl text-[13.5px] font-medium transition-all cursor-pointer",
                               active
-                                ? "bg-[#EDF7F3] text-[#144A3C] border border-[#B4D9CC] shadow-[inset_0_1px_0_rgba(255,255,255,0.7)]"
+                                ? "bg-[#EDF7F3] text-[#144A3C] border border-[#B4D9CC]"
                                 : "bg-[#F6F7F9] text-[#556070] border border-transparent hover:bg-[#EFF2F5]"
                             )}
                           >
@@ -252,13 +265,13 @@ export function LogStudyModal() {
                       </div>
                       <input
                         type="number"
-                        min={5}
+                        min={1}
                         max={720}
-                        step={5}
+                        step={1}
                         value={durationMinutes}
                         onChange={(e) =>
                           setDurationMinutes(
-                            Math.max(5, Number(e.target.value) || 0)
+                            Math.max(1, Number(e.target.value) || 0)
                           )
                         }
                         className="w-full px-3.5 py-2.5 text-[14px] tabular-nums bg-white border border-[#DCE1EA] rounded-xl focus:outline-none focus:border-[#164E3F]"
@@ -287,6 +300,19 @@ export function LogStudyModal() {
                         </button>
                       ))}
                     </div>
+                  </div>
+
+                  <div className="space-y-1.5">
+                    <label className="text-[13px] font-semibold text-[#2B3445]">
+                      Onde parei no material (opcional)
+                    </label>
+                    <input
+                      type="text"
+                      value={progressBookmark}
+                      onChange={(e) => setProgressBookmark(e.target.value)}
+                      placeholder="Ex: PDF 02, pág. 47 / Vídeo 4 (18:30)"
+                      className="w-full px-3.5 py-2.5 text-[13.5px] bg-white border border-[#DCE1EA] rounded-xl focus:outline-none focus:border-[#164E3F]"
+                    />
                   </div>
                 </div>
 

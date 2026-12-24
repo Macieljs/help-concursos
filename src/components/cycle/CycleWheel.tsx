@@ -30,10 +30,16 @@ export function CycleWheel({
   const size = 216;
   const center = size / 2;
   const radius = 84;
-  const strokeWidth = 14;
+  const strokeWidth = 13;
+  const activeStrokeWidth = 15;
   const circumference = 2 * Math.PI * radius;
-  const gapPx = total > 1 ? 8 : 0;
-  const segmentLength = Math.max(8, circumference / total - gapPx);
+  const slotLength = circumference / total;
+  // Account for strokeLinecap="round" extending strokeWidth/2 beyond each end of a dash
+  const visualGapPx = total <= 8 ? 8 : total <= 14 ? 5 : 3;
+  const neededGapPx = total > 1 ? activeStrokeWidth + visualGapPx : 0;
+  const gapPx = total > 1 ? Math.min(neededGapPx, slotLength * 0.72) : 0;
+  const segmentLength = Math.max(4, slotLength - gapPx);
+  const startOffsetDeg = total > 1 ? ((gapPx / 2) / circumference) * 360 : 0;
 
   return (
     <div className="flex flex-col sm:flex-row lg:flex-col items-center gap-5">
@@ -47,26 +53,16 @@ export function CycleWheel({
           role="img"
           aria-label={`Volta ${roundNumber}: ${completedCount} de ${blocks.length} blocos concluídos`}
         >
-          {/* Subtle backing ring */}
-          <circle
-            cx={center}
-            cy={center}
-            r={radius}
-            fill="none"
-            stroke="#F2F4F7"
-            strokeWidth={strokeWidth}
-          />
-
           {blocks.map((block, index) => {
             const isActive = block.discipline === activeDiscipline;
             const isDone = block.completedInRound;
-            const rotationDeg = (index / total) * 360;
+            const rotationDeg = (index / total) * 360 + startOffsetDeg;
 
             const strokeColor = isDone
-              ? "#164E3F"
+              ? "var(--wheel-done)"
               : isActive
-              ? "#349277"
-              : "#E2E6EE";
+              ? "var(--wheel-active)"
+              : "var(--wheel-track)";
 
             return (
               <motion.circle
@@ -76,7 +72,7 @@ export function CycleWheel({
                 r={radius}
                 fill="none"
                 stroke={strokeColor}
-                strokeWidth={isActive ? strokeWidth + 3 : strokeWidth}
+                strokeWidth={isActive ? activeStrokeWidth : strokeWidth}
                 strokeLinecap="round"
                 strokeDasharray={`${segmentLength} ${circumference}`}
                 transform={`rotate(${rotationDeg} ${center} ${center})`}
@@ -96,12 +92,12 @@ export function CycleWheel({
 
         {/* Center Counter */}
         <div className="absolute inset-0 flex flex-col items-center justify-center text-center pointer-events-none">
-          <span className="text-xs font-semibold uppercase tracking-wider text-[#144A3C]">
+          <span className="font-mono text-[11.5px] font-semibold uppercase tracking-wider text-[#144A3C]">
             Volta {roundNumber}
           </span>
-          <div className="text-[30px] font-bold tabular-nums text-[#1F2937] leading-tight mt-0.5">
+          <div className="text-[32px] font-extrabold tracking-[-0.03em] tabular-nums text-[#0F1419] leading-tight mt-0.5">
             {completedCount}
-            <span className="text-[18px] font-medium text-[#8490A0]">
+            <span className="font-mono text-[18px] font-medium text-[#8490A0]">
               /{blocks.length}
             </span>
           </div>

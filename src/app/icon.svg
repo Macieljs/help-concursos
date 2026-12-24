@@ -1,4 +1,9 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32">
-  <rect width="32" height="32" rx="8" fill="#164E3F" />
-  <text x="16" y="22" text-anchor="middle" fill="#FFFFFF" font-family="system-ui, -apple-system, sans-serif" font-weight="700" font-size="18">C</text>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100" fill="none">
+  <rect width="100" height="100" rx="22" fill="#0E4234" />
+  <path d="M 79.5 25.3 A 38.5 38.5 0 1 0 79.5 74.7" stroke="#FFFFFF" stroke-width="9" stroke-linecap="round" />
+  <rect x="34" y="30" width="9" height="40" rx="4.5" fill="#FFFFFF" />
+  <rect x="60" y="30" width="9" height="40" rx="4.5" fill="#FFFFFF" />
+  <rect x="38" y="45.5" width="27" height="9" fill="#FFFFFF" />
+  <rect x="41.5" y="47.8" width="13" height="4.4" rx="2.2" fill="#2FD396" />
+  <circle cx="58.8" cy="50" r="2.2" fill="#2FD396" />
 </svg>

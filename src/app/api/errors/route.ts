@@ -40,11 +40,32 @@ export async function POST(req: NextRequest) {
       );
     }
 
+    const rawImage =
+      typeof body.imageData === "string" && body.imageData.trim()
+        ? body.imageData.trim()
+        : null;
+    if (rawImage) {
+      if (!rawImage.startsWith("data:image/")) {
+        return NextResponse.json(
+          { error: "Formato de imagem inválido." },
+          { status: 400 }
+        );
+      }
+      if (rawImage.length > 600_000) {
+        return NextResponse.json(
+          { error: "Imagem muito grande após compressão. Tente um recorte menor." },
+          { status: 413 }
+        );
+      }
+    }
+
     const note = await createErrorNote({
       topicId: body.topicId,
       questionSummary: String(body.questionSummary),
       correction: String(body.correction),
       cause: body.cause || "pegadinha_banca",
+      questionUrl: typeof body.questionUrl === "string" ? body.questionUrl : "",
+      imageData: rawImage,
     });
     return NextResponse.json({ errorNote: note }, { status: 201 });
   } catch (error) {
