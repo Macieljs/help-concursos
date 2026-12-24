@@ -1,0 +1,453 @@
+"use client";
+
+import React, { useEffect, useMemo, useRef, useState } from "react";
+import { AnimatePresence, HTMLMotionProps, motion } from "framer-motion";
+import { Check, ChevronDown, Search } from "lucide-react";
+import { clsx } from "clsx";
+import { Topic } from "@/lib/types";
+
+export const EASE_CALM = [0.16, 1, 0.3, 1] as const;
+
+export const TRANSITION_FAST = {
+  duration: 0.16,
+  ease: EASE_CALM,
+};
+
+export const TRANSITION_MEDIUM = {
+  duration: 0.26,
+  ease: EASE_CALM,
+};
+
+interface TactileButtonProps extends Omit<HTMLMotionProps<"button">, "ref"> {
+  variant?:
+    | "primary"
+    | "secondary"
+    | "ghost"
+    | "soft"
+    | "danger"
+    | "onDark"
+    | "onDarkGhost";
+  size?: "xs" | "sm" | "md" | "lg";
+}
+
+export function TactileButton({
+  variant = "secondary",
+  size = "md",
+  className,
+  children,
+  disabled,
+  ...props
+}: TactileButtonProps) {
+  const variants = {
+    primary:
+      "bg-[#164E3F] text-white hover:bg-[#0F3D31] border border-[#0F3D31] shadow-[inset_0_1px_0_rgba(255,255,255,0.16),0_1px_3px_rgba(22,78,63,0.25)] hover:shadow-[inset_0_1px_0_rgba(255,255,255,0.2),0_4px_12px_rgba(22,78,63,0.28)]",
+    secondary:
+      "bg-white text-[#1F2937] hover:bg-[#F4FAF7] border border-[#DCE2EA] shadow-[0_1px_2px_rgba(31,41,55,0.04)] hover:border-[#B8DCD0] hover:shadow-[0_3px_10px_rgba(22,78,63,0.08)]",
+    soft:
+      "bg-[#EDF7F3] text-[#144A3C] hover:bg-[#DEF0E9] border border-[#C5E2D7] shadow-[inset_0_1px_0_rgba(255,255,255,0.7)]",
+    ghost:
+      "bg-transparent text-[#556070] hover:bg-[#F2F5F7] hover:text-[#1F2937] border border-transparent",
+    danger:
+      "bg-white text-[#B83B4E] hover:bg-[#FDF2F4] border border-[#F3CDD4]",
+    onDark:
+      "bg-white text-[#164E3F] hover:bg-[#EDF7F3] border border-white/90 shadow-[0_2px_8px_rgba(0,0,0,0.14)] font-semibold",
+    onDarkGhost:
+      "bg-white/10 text-white hover:bg-white/20 border border-white/25",
+  };
+
+  const sizes = {
+    xs: "h-8 px-3 text-[13px] gap-1.5 rounded-lg",
+    sm: "h-9 px-3.5 text-[13.5px] gap-1.5 rounded-xl",
+    md: "h-10 px-4 text-[14.5px] gap-2 rounded-xl",
+    lg: "h-11 px-5 text-[15px] gap-2 rounded-xl",
+  };
+
+  return (
+    <motion.button
+      whileTap={disabled ? undefined : { scale: 0.975 }}
+      transition={{ duration: 0.11, ease: EASE_CALM }}
+      disabled={disabled}
+      className={clsx(
+        "inline-flex items-center justify-center font-medium transition-[background-color,border-color,box-shadow,color] duration-150 cursor-pointer select-none disabled:opacity-45 disabled:cursor-not-allowed focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#2A7B65]/40 focus-visible:ring-offset-1",
+        variants[variant],
+        sizes[size],
+        className
+      )}
+      {...props}
+    >
+      {children}
+    </motion.button>
+  );
+}
+
+interface SurfaceProps extends Omit<HTMLMotionProps<"div">, "ref"> {
+  tone?: "white" | "soft" | "accent";
+  padding?: "none" | "sm" | "md" | "lg";
+}
+
+export function NotionCard({
+  tone = "white",
+  padding = "md",
+  className,
+  children,
+  ...props
+}: SurfaceProps) {
+  const tones = {
+    white: "bg-white border border-[#E6E9F0] surface-elevated",
+    soft: "bg-[#F6F7F9] border border-transparent",
+    accent: "bg-[#EDF7F3] border border-[#C5E2D7] surface-elevated",
+  };
+
+  const paddings = {
+    none: "",
+    sm: "p-4",
+    md: "p-5",
+    lg: "p-6",
+  };
+
+  return (
+    <motion.div
+      className={clsx("rounded-2xl", tones[tone], paddings[padding], className)}
+      {...props}
+    >
+      {children}
+    </motion.div>
+  );
+}
+
+export function PageTransition({
+  children,
+  className,
+}: {
+  children: React.ReactNode;
+  className?: string;
+}) {
+  return (
+    <motion.div
+      initial={{ opacity: 0, y: 6 }}
+      animate={{ opacity: 1, y: 0 }}
+      transition={TRANSITION_MEDIUM}
+      className={className}
+    >
+      {children}
+    </motion.div>
+  );
+}
+
+/**
+ * Clean page title row on the pure white canvas below the dark-green top app bar.
+ */
+export function PageHeader({
+  title,
+  subtitle,
+  actions,
+}: {
+  title: string;
+  subtitle?: React.ReactNode;
+  actions?: React.ReactNode;
+}) {
+  return (
+    <div className="pb-5 border-b border-[#ECEEF2] flex flex-col sm:flex-row sm:items-end justify-between gap-4">
+      <div className="min-w-0">
+        <h1 className="text-[26px] sm:text-[28px] font-bold tracking-[-0.02em] text-[#1F2937] leading-tight">
+          {title}
+        </h1>
+        {subtitle && (
+          <p className="text-[14.5px] text-[#556070] mt-1">{subtitle}</p>
+        )}
+      </div>
+      {actions && (
+        <div className="flex flex-wrap items-center gap-2.5 shrink-0">
+          {actions}
+        </div>
+      )}
+    </div>
+  );
+}
+
+export function AnimatedProgressBar({
+  percent,
+  colorClass = "bg-[#164E3F]",
+  trackClass = "bg-[#E6ECE9]",
+  heightClass = "h-1.5",
+}: {
+  percent: number;
+  colorClass?: string;
+  trackClass?: string;
+  heightClass?: string;
+}) {
+  const clamped = Math.max(0, Math.min(100, percent));
+  return (
+    <div
+      className={clsx(
+        "w-full rounded-full overflow-hidden",
+        trackClass,
+        heightClass
+      )}
+    >
+      <motion.div
+        initial={{ scaleX: 0 }}
+        animate={{ scaleX: clamped / 100 }}
+        transition={{ duration: 0.42, ease: EASE_CALM }}
+        style={{ transformOrigin: "left center" }}
+        className={clsx("h-full w-full rounded-full", colorClass)}
+      />
+    </div>
+  );
+}
+
+interface SegmentedOption<T extends string> {
+  value: T;
+  label: string;
+}
+
+export function SegmentedControl<T extends string>({
+  options,
+  value,
+  onChange,
+  layoutId,
+  variant = "light",
+  className,
+}: {
+  options: SegmentedOption<T>[];
+  value: T;
+  onChange: (next: T) => void;
+  layoutId: string;
+  variant?: "light" | "onDark";
+  className?: string;
+}) {
+  const dark = variant === "onDark";
+  return (
+    <div
+      className={clsx(
+        "inline-flex items-center p-1 rounded-xl gap-0.5",
+        dark
+          ? "bg-white/12 border border-white/20"
+          : "bg-[#F3F5F7] border border-[#E6E9F0]",
+        className
+      )}
+    >
+      {options.map((opt) => {
+        const active = opt.value === value;
+        return (
+          <button
+            key={opt.value}
+            type="button"
+            onClick={() => onChange(opt.value)}
+            className={clsx(
+              "relative px-3.5 py-2 text-[13.5px] font-medium rounded-lg transition-colors duration-150 cursor-pointer select-none",
+              dark
+                ? active
+                  ? "text-[#164E3F]"
+                  : "text-[#D7EDE5] hover:text-white"
+                : active
+                ? "text-[#144A3C]"
+                : "text-[#556070] hover:text-[#1F2937]"
+            )}
+          >
+            {active && (
+              <motion.span
+                layoutId={layoutId}
+                transition={{ duration: 0.22, ease: EASE_CALM }}
+                className={clsx(
+                  "absolute inset-0 bg-white rounded-lg shadow-[0_1px_3px_rgba(22,78,63,0.12)]",
+                  !dark && "border border-[#DCE6E2]"
+                )}
+              />
+            )}
+            <span className="relative z-10">{opt.label}</span>
+          </button>
+        );
+      })}
+    </div>
+  );
+}
+
+export function TactileSwitch({
+  checked,
+  onChange,
+  label,
+}: {
+  checked: boolean;
+  onChange: (next: boolean) => void;
+  label: string;
+}) {
+  return (
+    <button
+      type="button"
+      role="switch"
+      aria-checked={checked}
+      onClick={() => onChange(!checked)}
+      className="inline-flex items-center gap-2.5 text-[14px] font-medium text-[#556070] hover:text-[#1F2937] transition-colors cursor-pointer select-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#2A7B65]/40 rounded-lg py-1"
+    >
+      <span
+        className={clsx(
+          "relative inline-flex h-5.5 w-10 shrink-0 items-center rounded-full p-0.5 transition-colors duration-200",
+          checked
+            ? "bg-[#164E3F] shadow-[inset_0_1px_2px_rgba(0,0,0,0.15)]"
+            : "bg-[#D5DCE4] shadow-[inset_0_1px_2px_rgba(0,0,0,0.06)]"
+        )}
+      >
+        <motion.span
+          layout
+          transition={{ duration: 0.18, ease: EASE_CALM }}
+          className={clsx(
+            "block h-4.5 w-4.5 rounded-full bg-white shadow-[0_1px_3px_rgba(31,41,55,0.22)]",
+            checked ? "ml-auto" : "mr-auto"
+          )}
+        />
+      </span>
+      <span>{label}</span>
+    </button>
+  );
+}
+
+export function TopicCombobox({
+  topics,
+  value,
+  onChange,
+}: {
+  topics: Topic[];
+  value: string;
+  onChange: (topicId: string) => void;
+}) {
+  const [open, setOpen] = useState(false);
+  const [query, setQuery] = useState("");
+  const containerRef = useRef<HTMLDivElement | null>(null);
+  const inputRef = useRef<HTMLInputElement | null>(null);
+
+  const selected = useMemo(
+    () => topics.find((t) => t.id === value) ?? null,
+    [topics, value]
+  );
+
+  const filtered = useMemo(() => {
+    const q = query.trim().toLowerCase();
+    if (!q) return topics;
+    return topics.filter(
+      (t) =>
+        t.code.toLowerCase().includes(q) ||
+        t.title.toLowerCase().includes(q) ||
+        t.discipline.toLowerCase().includes(q)
+    );
+  }, [topics, query]);
+
+  useEffect(() => {
+    if (!open) return;
+    setTimeout(() => inputRef.current?.focus(), 20);
+    const onOutside = (e: MouseEvent) => {
+      if (
+        containerRef.current &&
+        !containerRef.current.contains(e.target as Node)
+      ) {
+        setOpen(false);
+      }
+    };
+    document.addEventListener("mousedown", onOutside);
+    return () => document.removeEventListener("mousedown", onOutside);
+  }, [open]);
+
+  return (
+    <div ref={containerRef} className="relative">
+      <button
+        type="button"
+        onClick={() => setOpen((o) => !o)}
+        className={clsx(
+          "w-full px-3.5 py-2.5 rounded-xl bg-white border text-left flex items-center justify-between gap-3 transition-all cursor-pointer",
+          open
+            ? "border-[#164E3F] ring-2 ring-[#164E3F]/15"
+            : "border-[#DCE2EA] hover:border-[#B8DCD0] shadow-[0_1px_2px_rgba(31,41,55,0.03)]"
+        )}
+      >
+        {selected ? (
+          <div className="min-w-0">
+            <div className="text-[14px] font-semibold text-[#1F2937] truncate">
+              {selected.title}
+            </div>
+            <div className="text-xs text-[#556070] truncate">
+              <span className="font-semibold text-[#144A3C]">
+                {selected.code}
+              </span>{" "}
+              • {selected.discipline}
+            </div>
+          </div>
+        ) : (
+          <span className="text-sm text-[#8490A0]">Selecionar assunto...</span>
+        )}
+        <ChevronDown
+          className={clsx(
+            "w-4 h-4 text-[#8490A0] shrink-0 transition-transform duration-150",
+            open && "rotate-180 text-[#164E3F]"
+          )}
+        />
+      </button>
+
+      <AnimatePresence>
+        {open && (
+          <motion.div
+            initial={{ opacity: 0, y: -4 }}
+            animate={{ opacity: 1, y: 0 }}
+            exit={{ opacity: 0, y: -4 }}
+            transition={TRANSITION_FAST}
+            className="absolute left-0 right-0 mt-1.5 z-50 bg-white border border-[#DCE2EA] rounded-2xl shadow-[0_14px_36px_rgba(31,41,55,0.14)] overflow-hidden"
+          >
+            <div className="p-2 border-b border-[#E6E9F0]">
+              <div className="relative">
+                <Search className="w-3.5 h-3.5 text-[#8490A0] absolute left-3 top-1/2 -translate-y-1/2" />
+                <input
+                  ref={inputRef}
+                  type="text"
+                  value={query}
+                  onChange={(e) => setQuery(e.target.value)}
+                  placeholder="Buscar por assunto, código ou disciplina..."
+                  className="w-full pl-8 pr-3 py-2 text-[13px] bg-[#F6F7F9] rounded-xl focus:outline-none focus:bg-white focus:ring-1 focus:ring-[#164E3F]"
+                />
+              </div>
+            </div>
+
+            <div className="max-h-60 overflow-y-auto p-1.5 space-y-0.5">
+              {filtered.length === 0 ? (
+                <div className="py-6 text-center text-xs text-[#8490A0]">
+                  Nenhum assunto encontrado.
+                </div>
+              ) : (
+                filtered.map((t) => {
+                  const isSelected = t.id === value;
+                  return (
+                    <button
+                      key={t.id}
+                      type="button"
+                      onClick={() => {
+                        onChange(t.id);
+                        setOpen(false);
+                        setQuery("");
+                      }}
+                      className={clsx(
+                        "w-full px-3 py-2 rounded-xl text-left flex items-center justify-between gap-3 transition-colors cursor-pointer",
+                        isSelected
+                          ? "bg-[#EDF7F3] text-[#144A3C]"
+                          : "hover:bg-[#F6F7F9] text-[#1F2937]"
+                      )}
+                    >
+                      <div className="min-w-0">
+                        <div className="text-[13.5px] font-semibold truncate">
+                          {t.title}
+                        </div>
+                        <div className="text-[11.5px] text-[#556070] truncate">
+                          {t.code} • {t.discipline}
+                        </div>
+                      </div>
+                      {isSelected && (
+                        <Check className="w-4 h-4 text-[#164E3F] shrink-0" />
+                      )}
+                    </button>
+                  );
+                })
+              )}
+            </div>
+          </motion.div>
+        )}
+      </AnimatePresence>
+    </div>
+  );
+}

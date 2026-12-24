@@ -1,0 +1,134 @@
+@import "tailwindcss";
+
+@theme inline {
+  --font-sans: var(--font-nunito-sans), ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+
+  /* 60-30-10 Architectural Light System: Pure White + Crisp Neutrals + Deep Forest Green */
+  --color-canvas: #ffffff;
+  --color-sidebar: #ffffff;
+  --color-surface: #f6f7f9;
+  --color-surface-hover: #eff2f5;
+  --color-border: #e6e9f0;
+  --color-border-strong: #d7dce6;
+
+  --color-ink: #1f2937;
+  --color-ink-secondary: #556070;
+  --color-ink-muted: #8490a0;
+
+  --color-brand: #164e3f;
+  --color-brand-hover: #0f3d31;
+  --color-brand-mid: #2a7b65;
+  --color-brand-text: #144a3c;
+  --color-brand-soft: #edf7f3;
+  --color-brand-border: #c5e2d7;
+
+  /* Strictly semantic: errors, overdue, low accuracy */
+  --color-danger: #b83b4e;
+  --color-danger-soft: #fdf2f4;
+  --color-danger-border: #f3cdd4;
+}
+
+:root {
+  color-scheme: light;
+}
+
+html,
+body {
+  background-color: #ffffff;
+  color: #1f2937;
+  caret-color: #164e3f;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+  text-rendering: optimizeLegibility;
+}
+
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
+/* Calm hairline scrollbars */
+::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+::-webkit-scrollbar-thumb {
+  background: #dfe4ec;
+  border-radius: 9999px;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: #c8d0dc;
+}
+
+::selection {
+  background-color: #d7efe6;
+  color: #0f3d31;
+}
+
+/* Tactile layered elevation */
+.surface-elevated {
+  box-shadow:
+    0 1px 2px rgba(22, 78, 63, 0.04),
+    0 4px 14px rgba(31, 41, 55, 0.035);
+}
+
+.surface-interactive {
+  transition:
+    background-color 180ms cubic-bezier(0.16, 1, 0.3, 1),
+    box-shadow 200ms cubic-bezier(0.16, 1, 0.3, 1),
+    border-color 180ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.surface-interactive:hover {
+  background-color: #f4faf7;
+  border-color: #b8dcd0;
+  box-shadow:
+    0 2px 6px rgba(22, 78, 63, 0.05),
+    0 8px 22px rgba(22, 78, 63, 0.08);
+}
+
+.card-hover {
+  transition:
+    background-color 180ms cubic-bezier(0.16, 1, 0.3, 1),
+    border-color 180ms cubic-bezier(0.16, 1, 0.3, 1),
+    box-shadow 200ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.card-hover:hover {
+  background-color: #fcfefd;
+  border-color: #b4d9cc;
+  box-shadow:
+    0 2px 8px rgba(22, 78, 63, 0.05),
+    0 10px 26px rgba(22, 78, 63, 0.09);
+}
+
+.card-hover-accent {
+  transition:
+    background-color 180ms cubic-bezier(0.16, 1, 0.3, 1),
+    border-color 180ms cubic-bezier(0.16, 1, 0.3, 1),
+    box-shadow 200ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.card-hover-accent:hover {
+  background-color: #e4f3ed;
+  border-color: #8cc4b1;
+  box-shadow:
+    0 2px 8px rgba(22, 78, 63, 0.08),
+    0 12px 28px rgba(22, 78, 63, 0.13);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}

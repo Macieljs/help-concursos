@@ -1,0 +1,29 @@
+# dependencies
+/node_modules
+/.pnp
+.pnp.*
+
+# next.js & vercel
+/.next/
+/out/
+/build
+/.vercel
+
+# local fallback database
+/.data/
+
+# env files (keep example template tracked)
+.env*
+!.env.example
+
+# local AI agent skills
+/.agents/
+skills-lock.json
+
+# logs, OS & typescript misc
+*.log
+npm-debug.log*
+.DS_Store
+Thumbs.db
+*.tsbuildinfo
+next-env.d.ts
