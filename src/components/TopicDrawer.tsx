@@ -1,22 +1,26 @@
 "use client";
 
 import React, { useEffect, useMemo, useState } from "react";
-import { AnimatePresence, motion } from "framer-motion";
-import { X, Plus, RotateCcw, Award, Trash2, AlertTriangle } from "lucide-react";
+import { Plus, RotateCcw, Award, Trash2, AlertTriangle } from "lucide-react";
 import { useStudy } from "./StudyProvider";
-import { ERROR_CAUSE_LABELS, REVIEW_STAGE_META, TopicStatus } from "@/lib/types";
+import {
+  ERROR_CAUSE_LABELS,
+  PRIORITY_LABELS,
+  REVIEW_STAGE_META,
+  TopicStatus,
+} from "@/lib/types";
 import {
   formatHours,
   formatMinutes,
   formatShortDateBR,
   getAccuracy,
+  shortenWave,
 } from "@/lib/study-engine";
 import { AccuracyPill, SessionTypeBadge } from "./ui/Badges";
 import {
   AnimatedProgressBar,
-  EASE_CALM,
+  ModalShell,
   TactileButton,
-  TRANSITION_FAST,
 } from "./ui/MotionPrimitives";
 
 const STATUS_OPTIONS: TopicStatus[] = [
@@ -26,14 +30,6 @@ const STATUS_OPTIONS: TopicStatus[] = [
   "Dominada",
   "Descartada",
 ];
-
-const PRIORITY_LABELS: Record<number, string> = {
-  1: "Crítica",
-  2: "Alta",
-  3: "Média",
-  4: "Baixa",
-  0: "Ignorar",
-};
 
 export function TopicDrawer() {
   const {
@@ -88,15 +84,6 @@ export function TopicDrawer() {
     setConfirmDelete(false);
   }, [topic]);
 
-  useEffect(() => {
-    if (!topic) return;
-    const onKeyDown = (e: KeyboardEvent) => {
-      if (e.key === "Escape") closeTopicDrawer();
-    };
-    window.addEventListener("keydown", onKeyDown);
-    return () => window.removeEventListener("keydown", onKeyDown);
-  }, [topic, closeTopicDrawer]);
-
   async function handleSaveMeta() {
     if (!topic) return;
     setSaving(true);
@@ -129,65 +116,46 @@ export function TopicDrawer() {
       ? Math.min(100, Math.round((topic.studiedHours / topic.estimatedHours) * 100))
       : 0;
 
+  const shortPriority =
+    topic && PRIORITY_LABELS[topic.priority]
+      ? PRIORITY_LABELS[topic.priority].split(" - ")[1] ?? PRIORITY_LABELS[topic.priority]
+      : topic
+      ? `P${topic.priority}`
+      : "";
+
   return (
-    <AnimatePresence>
+    <ModalShell
+      open={Boolean(topic)}
+      onClose={closeTopicDrawer}
+      maxWidthClass="max-w-4xl"
+      zIndexClass="z-50"
+      title={topic?.title ?? ""}
+      subtitle={
+        topic ? `${topic.discipline} — ${shortenWave(topic.wave)}` : undefined
+      }
+      headerTop={
+        topic ? (
+          <div className="flex items-center gap-2 flex-wrap text-xs">
+            <span className="font-mono font-bold text-white bg-white/15 px-2 py-0.5 rounded-md">
+              {topic.code}
+            </span>
+            <span className="text-[#E6F4EE] font-medium px-2 py-0.5 rounded-md bg-white/10">
+              {shortPriority}
+            </span>
+            <span
+              data-keep-light="true"
+              className="px-2 py-0.5 rounded-md bg-white text-[#164E3F] font-semibold"
+            >
+              {topic.status}
+            </span>
+          </div>
+        ) : undefined
+      }
+    >
       {topic && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 sm:p-6">
-          <motion.div
-            initial={{ opacity: 0 }}
-            animate={{ opacity: 1 }}
-            exit={{ opacity: 0 }}
-            transition={TRANSITION_FAST}
-            onClick={closeTopicDrawer}
-            className="fixed inset-0 bg-[#1B2230]/55 backdrop-blur-[4px]"
-          />
-
-          <motion.div
-            role="dialog"
-            aria-modal="true"
-            aria-label={topic.title}
-            initial={{ opacity: 0, y: 12, scale: 0.985 }}
-            animate={{ opacity: 1, y: 0, scale: 1 }}
-            exit={{ opacity: 0, y: 8, scale: 0.99 }}
-            transition={{ duration: 0.22, ease: EASE_CALM }}
-            className="relative z-10 w-full max-w-4xl bg-white rounded-2xl border-2 border-[#164E3F]/65 ring-4 ring-[#1B2230]/10 shadow-[0_32px_90px_rgba(24,31,45,0.36),0_10px_28px_rgba(24,31,45,0.18)] max-h-[92vh] flex flex-col overflow-hidden"
-          >
-            {/* Dark Forest Green Modal Header — identical language to LogStudyModal */}
-            <div className="px-7 py-4 border-b border-[#0F3D31] bg-[#164E3F] flex items-start justify-between gap-4">
-              <div className="space-y-1 min-w-0">
-                <div className="flex items-center gap-2 flex-wrap text-xs">
-                  <span className="font-mono font-bold text-white bg-white/15 px-2 py-0.5 rounded-md">
-                    {topic.code}
-                  </span>
-                  <span className="text-[#E6F4EE] font-medium px-2 py-0.5 rounded-md bg-white/10">
-                    {PRIORITY_LABELS[topic.priority] ?? `P${topic.priority}`}
-                  </span>
-                  <span
-                    data-keep-light="true"
-                    className="px-2 py-0.5 rounded-md bg-white text-[#164E3F] font-semibold"
-                  >
-                    {topic.status}
-                  </span>
-                </div>
-                <h2 className="text-[18px] font-bold text-white leading-snug">
-                  {topic.title}
-                </h2>
-                <p className="text-[13px] text-[#C8E4DA]">
-                  {topic.discipline} — {topic.wave.split(" - ")[0]}
-                </p>
-              </div>
-              <button
-                type="button"
-                onClick={closeTopicDrawer}
-                aria-label="Fechar"
-                className="p-2 rounded-xl text-[#C8E4DA] hover:text-white hover:bg-white/15 transition-colors cursor-pointer shrink-0"
-              >
-                <X className="w-5 h-5" />
-              </button>
-            </div>
-
-            {/* Wide 2-Column Horizontal Workspace */}
-            <div className="flex-1 overflow-y-auto p-7">
+        <>
+          {/* Wide 2-Column Horizontal Workspace */}
+          <div className="flex-1 overflow-y-auto p-7">
               <div className="grid grid-cols-1 lg:grid-cols-12 gap-7">
                 {/* Left Column: Actions, Metrics, Review Progression & Error Notebook */}
                 <div className="lg:col-span-6 space-y-5">
@@ -378,21 +346,32 @@ export function TopicDrawer() {
                               <span className="font-semibold text-[#9F3D52]">
                                 {ERROR_CAUSE_LABELS[err.cause]}
                               </span>
-                              <button
-                                type="button"
-                                onClick={() => {
-                                  patchErrorNote(err.id, { resolved: true });
-                                  notify("Erro marcado como dominado!", "success");
-                                }}
-                                className="text-[#144A3C] font-semibold hover:underline cursor-pointer"
-                              >
-                                Dominado
-                              </button>
+                              <div className="flex items-center gap-3">
+                                <button
+                                  type="button"
+                                  onClick={() => openErrorModal(topic.id, err)}
+                                  className="text-[#556070] hover:text-[#144A3C] font-medium hover:underline cursor-pointer"
+                                >
+                                  Editar
+                                </button>
+                                <button
+                                  type="button"
+                                  onClick={() => {
+                                    patchErrorNote(err.id, { resolved: true });
+                                    notify("Erro marcado como dominado!", "success");
+                                  }}
+                                  className="text-[#144A3C] font-semibold hover:underline cursor-pointer"
+                                >
+                                  Dominado
+                                </button>
+                              </div>
                             </div>
-                            <div className="font-semibold text-[#2B3445]">
+                            <div className="font-semibold text-[#2B3445] whitespace-pre-line break-words">
                               {err.questionSummary}
                             </div>
-                            <div className="text-[#5E687B]">{err.correction}</div>
+                            <div className="text-[#5E687B] whitespace-pre-line break-words">
+                              {err.correction}
+                            </div>
                           </div>
                         ))}
                       </div>
@@ -585,9 +564,8 @@ export function TopicDrawer() {
                 </TactileButton>
               </div>
             </div>
-          </motion.div>
-        </div>
+        </>
       )}
-    </AnimatePresence>
+    </ModalShell>
   );
 }

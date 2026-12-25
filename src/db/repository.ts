@@ -325,6 +325,18 @@ export async function createExam(input: CreateExamInput): Promise<{
   return { exam, importedCount: parsedTopics.length };
 }
 
+function applyExamPatch(
+  cur: Exam,
+  patch: { name?: string; board?: string; examDate?: string | null }
+): Exam {
+  return {
+    ...cur,
+    name: patch.name !== undefined ? patch.name.trim() : cur.name,
+    board: patch.board !== undefined ? patch.board.trim() : cur.board,
+    examDate: patch.examDate !== undefined ? patch.examDate : cur.examDate,
+  };
+}
+
 export async function updateExam(
   id: string,
   patch: { name?: string; board?: string; examDate?: string | null }
@@ -333,13 +345,7 @@ export async function updateExam(
     const store = await readLocalStore();
     const idx = store.exams.findIndex((e) => e.id === id);
     if (idx === -1) return null;
-    const cur = store.exams[idx];
-    const updated: Exam = {
-      ...cur,
-      name: patch.name !== undefined ? patch.name.trim() : cur.name,
-      board: patch.board !== undefined ? patch.board.trim() : cur.board,
-      examDate: patch.examDate !== undefined ? patch.examDate : cur.examDate,
-    };
+    const updated = applyExamPatch(store.exams[idx], patch);
     store.exams[idx] = updated;
     await writeLocalStore(store);
     return updated;
@@ -353,13 +359,7 @@ export async function updateExam(
     .where(eq(examsTable.id, id))
     .limit(1);
   if (!rows[0]) return null;
-  const cur = mapExamRow(rows[0]);
-  const updated: Exam = {
-    ...cur,
-    name: patch.name !== undefined ? patch.name.trim() : cur.name,
-    board: patch.board !== undefined ? patch.board.trim() : cur.board,
-    examDate: patch.examDate !== undefined ? patch.examDate : cur.examDate,
-  };
+  const updated = applyExamPatch(mapExamRow(rows[0]), patch);
   await db.update(examsTable).set(updated).where(eq(examsTable.id, id));
   return updated;
 }
@@ -443,6 +443,23 @@ export async function createTopic(input: CreateTopicInput): Promise<Topic> {
   return newTopic;
 }
 
+function extractTopicImportFields(item: Topic) {
+  return {
+    title: item.title,
+    block: item.block,
+    discipline: item.discipline,
+    professor: item.professor,
+    pages: item.pages,
+    wave: item.wave,
+    targetWeek: item.targetWeek,
+    priority: item.priority,
+    priorityLabel: item.priorityLabel,
+    triage: item.triage,
+    estimatedHours: item.estimatedHours,
+    strategyNotes: item.strategyNotes,
+  };
+}
+
 export async function importTopics(
   incoming: Topic[],
   mode: "merge" | "replace",
@@ -466,18 +483,7 @@ export async function importTopics(
       for (const item of scoped) {
         const existing = byCode.get(item.code.toLowerCase());
         if (existing) {
-          existing.title = item.title;
-          existing.block = item.block;
-          existing.discipline = item.discipline;
-          existing.professor = item.professor;
-          existing.pages = item.pages;
-          existing.wave = item.wave;
-          existing.targetWeek = item.targetWeek;
-          existing.priority = item.priority;
-          existing.priorityLabel = item.priorityLabel;
-          existing.triage = item.triage;
-          existing.estimatedHours = item.estimatedHours;
-          existing.strategyNotes = item.strategyNotes;
+          Object.assign(existing, extractTopicImportFields(item));
         } else {
           maxOrder += 10;
           store.topics.push({
@@ -519,20 +525,7 @@ export async function importTopics(
     if (existing) {
       await db
         .update(topicsTable)
-        .set({
-          title: item.title,
-          block: item.block,
-          discipline: item.discipline,
-          professor: item.professor,
-          pages: item.pages,
-          wave: item.wave,
-          targetWeek: item.targetWeek,
-          priority: item.priority,
-          priorityLabel: item.priorityLabel,
-          triage: item.triage,
-          estimatedHours: item.estimatedHours,
-          strategyNotes: item.strategyNotes,
-        })
+        .set(extractTopicImportFields(item))
         .where(eq(topicsTable.id, existing.id));
     } else {
       maxOrder += 10;
@@ -746,24 +739,26 @@ export async function createStudySession(
     return updated;
   };
 
+  const buildSession = (examId: string): StudySession => ({
+    id: makeId("ses"),
+    examId,
+    topicId: input.topicId,
+    studiedAt: new Date().toISOString(),
+    studyDate,
+    durationMinutes,
+    sessionType: input.sessionType,
+    questionsDone,
+    questionsCorrect,
+    pagesRead,
+    notes: input.notes?.trim() || "",
+  });
+
   if (!hasDatabaseUrl()) {
     const store = await readLocalStore();
     const idx = store.topics.findIndex((t) => t.id === input.topicId);
     if (idx === -1) throw new Error("Assunto não encontrado.");
     const target = store.topics[idx];
-    const session: StudySession = {
-      id: makeId("ses"),
-      examId: target.examId,
-      topicId: input.topicId,
-      studiedAt: new Date().toISOString(),
-      studyDate,
-      durationMinutes,
-      sessionType: input.sessionType,
-      questionsDone,
-      questionsCorrect,
-      pagesRead,
-      notes: input.notes?.trim() || "",
-    };
+    const session = buildSession(target.examId);
     const sameExam = store.topics.filter((t) => t.examId === target.examId);
     const accuracyTarget =
       store.settingsByExam[target.examId]?.accuracyTarget ?? 75;
@@ -788,19 +783,7 @@ export async function createStudySession(
     .limit(1);
   if (!targetRows[0]) throw new Error("Assunto não encontrado.");
   const target = mapTopicRow(targetRows[0]);
-  const session: StudySession = {
-    id: makeId("ses"),
-    examId: target.examId,
-    topicId: input.topicId,
-    studiedAt: new Date().toISOString(),
-    studyDate,
-    durationMinutes,
-    sessionType: input.sessionType,
-    questionsDone,
-    questionsCorrect,
-    pagesRead,
-    notes: input.notes?.trim() || "",
-  };
+  const session = buildSession(target.examId);
   const [sameExamRows, settingsRows] = await Promise.all([
     db
       .select()
@@ -828,6 +811,24 @@ export async function createStudySession(
   return { session, topic: updatedTopic };
 }
 
+function revertSessionTotals(
+  topic: Pick<Topic, "studiedHours" | "questionsDone" | "questionsCorrect" | "pagesRead">,
+  session: Pick<StudySession, "durationMinutes" | "questionsDone" | "questionsCorrect" | "pagesRead">
+) {
+  return {
+    studiedHours: Math.max(
+      0,
+      Math.round((topic.studiedHours - session.durationMinutes / 60) * 100) / 100
+    ),
+    questionsDone: Math.max(0, topic.questionsDone - session.questionsDone),
+    questionsCorrect: Math.max(
+      0,
+      topic.questionsCorrect - session.questionsCorrect
+    ),
+    pagesRead: Math.max(0, topic.pagesRead - session.pagesRead),
+  };
+}
+
 export async function deleteStudySession(id: string): Promise<boolean> {
   if (!hasDatabaseUrl()) {
     const store = await readLocalStore();
@@ -836,16 +837,7 @@ export async function deleteStudySession(id: string): Promise<boolean> {
     store.sessions = store.sessions.filter((s) => s.id !== id);
     const topic = store.topics.find((t) => t.id === session.topicId);
     if (topic) {
-      topic.studiedHours = Math.max(
-        0,
-        Math.round((topic.studiedHours - session.durationMinutes / 60) * 100) / 100
-      );
-      topic.questionsDone = Math.max(0, topic.questionsDone - session.questionsDone);
-      topic.questionsCorrect = Math.max(
-        0,
-        topic.questionsCorrect - session.questionsCorrect
-      );
-      topic.pagesRead = Math.max(0, topic.pagesRead - session.pagesRead);
+      Object.assign(topic, revertSessionTotals(topic, session));
     }
     await writeLocalStore(store);
     return true;
@@ -871,18 +863,7 @@ export async function deleteStudySession(id: string): Promise<boolean> {
   if (topic) {
     await db
       .update(topicsTable)
-      .set({
-        studiedHours: Math.max(
-          0,
-          Math.round((topic.studiedHours - session.durationMinutes / 60) * 100) / 100
-        ),
-        questionsDone: Math.max(0, topic.questionsDone - session.questionsDone),
-        questionsCorrect: Math.max(
-          0,
-          topic.questionsCorrect - session.questionsCorrect
-        ),
-        pagesRead: Math.max(0, topic.pagesRead - session.pagesRead),
-      })
+      .set(revertSessionTotals(topic, session))
       .where(eq(topicsTable.id, topic.id));
   }
   return true;
@@ -929,28 +910,38 @@ export async function updateSettings(
   return next;
 }
 
+function enrichErrorNotes(
+  notes: ErrorNote[],
+  examMap: Map<string, { name: string; board: string }>,
+  topicMap: Map<string, { code: string; title: string; discipline: string }>
+): ErrorNoteWithContext[] {
+  return notes.map((note) => {
+    const exam = examMap.get(note.examId);
+    const topic = topicMap.get(note.topicId);
+    return {
+      ...note,
+      examName: exam?.name ?? "Concurso",
+      examBoard: exam?.board ?? "",
+      topicCode: topic?.code ?? "",
+      topicTitle: topic?.title ?? "Assunto removido",
+      topicDiscipline: topic?.discipline ?? "Geral",
+    };
+  });
+}
+
 export async function listAllErrorNotesWithContext(): Promise<
   ErrorNoteWithContext[]
 > {
   if (!hasDatabaseUrl()) {
     const store = await readLocalStore();
-    const examMap = new Map(store.exams.map((e) => [e.id, e]));
-    const topicMap = new Map(store.topics.map((t) => [t.id, t]));
-    return store.errorNotes
+    const sorted = store.errorNotes
       .slice()
-      .sort((a, b) => b.createdAt.localeCompare(a.createdAt))
-      .map((note) => {
-        const exam = examMap.get(note.examId);
-        const topic = topicMap.get(note.topicId);
-        return {
-          ...note,
-          examName: exam?.name ?? "Concurso",
-          examBoard: exam?.board ?? "",
-          topicCode: topic?.code ?? "",
-          topicTitle: topic?.title ?? "Assunto removido",
-          topicDiscipline: topic?.discipline ?? "Geral",
-        };
-      });
+      .sort((a, b) => b.createdAt.localeCompare(a.createdAt));
+    return enrichErrorNotes(
+      sorted,
+      new Map(store.exams.map((e) => [e.id, e])),
+      new Map(store.topics.map((t) => [t.id, t]))
+    );
   }
 
   await ensureNeonSeeded();
@@ -971,47 +962,35 @@ export async function listAllErrorNotesWithContext(): Promise<
       .orderBy(desc(errorNotesTable.createdAt)),
   ]);
 
-  const examMap = new Map(examRows.map((e) => [e.id, e]));
-  const topicMap = new Map(topicRows.map((t) => [t.id, t]));
-
-  return errorRows.map((row) => {
-    const note = mapErrorNoteRow(row);
-    const exam = examMap.get(note.examId);
-    const topic = topicMap.get(note.topicId);
-    return {
-      ...note,
-      examName: exam?.name ?? "Concurso",
-      examBoard: exam?.board ?? "",
-      topicCode: topic?.code ?? "",
-      topicTitle: topic?.title ?? "Assunto removido",
-      topicDiscipline: topic?.discipline ?? "Geral",
-    };
-  });
+  return enrichErrorNotes(
+    errorRows.map(mapErrorNoteRow),
+    new Map(examRows.map((e) => [e.id, e])),
+    new Map(topicRows.map((t) => [t.id, t]))
+  );
 }
 
 export async function createErrorNote(
   input: CreateErrorNoteInput
 ): Promise<ErrorNote> {
-  const questionUrl = input.questionUrl?.trim() || "";
-  const imageData = input.imageData?.trim() || null;
+  const buildNote = (examId: string): ErrorNote => ({
+    id: makeId("err"),
+    examId,
+    topicId: input.topicId,
+    questionSummary: input.questionSummary.trim(),
+    correction: input.correction.trim(),
+    cause: input.cause || "pegadinha_banca",
+    questionUrl: input.questionUrl?.trim() || "",
+    imageData: input.imageData?.trim() || null,
+    resolved: false,
+    reviewedCount: 0,
+    createdAt: new Date().toISOString(),
+  });
 
   if (!hasDatabaseUrl()) {
     const store = await readLocalStore();
     const topic = store.topics.find((t) => t.id === input.topicId);
     if (!topic) throw new Error("Assunto não encontrado.");
-    const note: ErrorNote = {
-      id: makeId("err"),
-      examId: topic.examId,
-      topicId: input.topicId,
-      questionSummary: input.questionSummary.trim(),
-      correction: input.correction.trim(),
-      cause: input.cause || "pegadinha_banca",
-      questionUrl,
-      imageData,
-      resolved: false,
-      reviewedCount: 0,
-      createdAt: new Date().toISOString(),
-    };
+    const note = buildNote(topic.examId);
     store.errorNotes.unshift(note);
     await writeLocalStore(store);
     return note;
@@ -1025,19 +1004,7 @@ export async function createErrorNote(
     .where(eq(topicsTable.id, input.topicId))
     .limit(1);
   if (!topicRows[0]) throw new Error("Assunto não encontrado.");
-  const note: ErrorNote = {
-    id: makeId("err"),
-    examId: topicRows[0].examId,
-    topicId: input.topicId,
-    questionSummary: input.questionSummary.trim(),
-    correction: input.correction.trim(),
-    cause: input.cause || "pegadinha_banca",
-    questionUrl,
-    imageData,
-    resolved: false,
-    reviewedCount: 0,
-    createdAt: new Date().toISOString(),
-  };
+  const note = buildNote(topicRows[0].examId);
   await db.insert(errorNotesTable).values(note);
   return note;
 }
@@ -1045,6 +1012,7 @@ export async function createErrorNote(
 export async function updateErrorNote(
   id: string,
   patch: {
+    topicId?: string;
     questionSummary?: string;
     correction?: string;
     cause?: ErrorCause;
@@ -1056,6 +1024,10 @@ export async function updateErrorNote(
 ): Promise<ErrorNote | null> {
   const apply = (current: ErrorNote): ErrorNote => ({
     ...current,
+    topicId:
+      patch.topicId !== undefined && patch.topicId.trim()
+        ? patch.topicId.trim()
+        : current.topicId,
     questionSummary:
       patch.questionSummary !== undefined
         ? patch.questionSummary.trim()

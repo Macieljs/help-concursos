@@ -66,7 +66,6 @@ interface StudyContextValue {
   sessions: StudySession[];
   settings: StudySettings;
   errorNotes: ErrorNote[];
-  storageMode: "neon" | "local-json";
   loading: boolean;
   error: string | null;
   isOffline: boolean;
@@ -87,6 +86,7 @@ interface StudyContextValue {
   patchErrorNote: (
     id: string,
     patch: {
+      topicId?: string;
       questionSummary?: string;
       correction?: string;
       cause?: ErrorCause;
@@ -105,7 +105,8 @@ interface StudyContextValue {
   closeLogModal: () => void;
   errorModalOpen: boolean;
   errorModalTopicId: string | undefined;
-  openErrorModal: (topicId?: string) => void;
+  editingErrorNote: ErrorNote | null;
+  openErrorModal: (topicId?: string, noteToEdit?: ErrorNote) => void;
   closeErrorModal: () => void;
   examModalOpen: boolean;
   editingExam: Exam | null;
@@ -133,7 +134,6 @@ export function StudyProvider({ children }: { children: React.ReactNode }) {
   const [sessions, setSessions] = useState<StudySession[]>([]);
   const [settings, setSettings] = useState<StudySettings>(DEFAULT_SETTINGS);
   const [errorNotes, setErrorNotes] = useState<ErrorNote[]>([]);
-  const [storageMode, setStorageMode] = useState<"neon" | "local-json">("local-json");
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [isOffline, setIsOffline] = useState(false);
@@ -144,6 +144,7 @@ export function StudyProvider({ children }: { children: React.ReactNode }) {
   const [errorModalTopicId, setErrorModalTopicId] = useState<string | undefined>(
     undefined
   );
+  const [editingErrorNote, setEditingErrorNote] = useState<ErrorNote | null>(null);
   const [examModalOpen, setExamModalOpen] = useState(false);
   const [editingExam, setEditingExam] = useState<Exam | null>(null);
   const [selectedTopicId, setSelectedTopicId] = useState<string | null>(null);
@@ -172,7 +173,6 @@ export function StudyProvider({ children }: { children: React.ReactNode }) {
     setErrorNotes(Array.isArray(data.errorNotes) ? data.errorNotes : []);
     latestSettingsRef.current = data.settings;
     setSettings(data.settings);
-    setStorageMode(data.storageMode);
     setError(null);
   }, []);
 
@@ -255,67 +255,25 @@ export function StudyProvider({ children }: { children: React.ReactNode }) {
     [exams, notify, refresh]
   );
 
-  const createExam = useCallback(
-    async (input: CreateExamInput) => {
+  const requestJson = useCallback(
+    async <T,>(
+      url: string,
+      options: RequestInit | undefined,
+      fallbackError: string,
+      networkError: string
+    ): Promise<T> => {
       try {
-        const res = await fetch("/api/exams", {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify(input),
-        });
+        const res = await fetch(url, options);
         if (!res.ok) {
-          const msg = await parseApiError(res, "Erro ao criar concurso.");
+          const msg = await parseApiError(res, fallbackError);
           notify(msg, "error");
           throw new Error(msg);
         }
-        const { exam, importedCount, data } = (await res.json()) as {
-          exam: Exam;
-          importedCount: number;
-          data: BootstrapData;
-        };
-        applyBootstrap(data);
-        setSelectedTopicId(null);
-        notify(
-          `Concurso "${exam.name}" criado!`,
-          "success",
-          importedCount > 0
-            ? `${importedCount} assuntos importados do CSV.`
-            : "Agora adicione assuntos ou importe um CSV no Edital."
-        );
+        return (await res.json()) as T;
       } catch (err) {
         if (isNetworkError(err)) {
-          const msg = "Sem conexão para criar o concurso.";
-          notify(msg, "error");
-          throw new Error(msg);
-        }
-        throw err;
-      }
-    },
-    [applyBootstrap, notify]
-  );
-
-  const updateExam = useCallback(
-    async (
-      id: string,
-      patch: { name?: string; board?: string; examDate?: string | null }
-    ) => {
-      try {
-        const res = await fetch(`/api/exams/${id}`, {
-          method: "PATCH",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify(patch),
-        });
-        if (!res.ok) {
-          const msg = await parseApiError(res, "Erro ao atualizar concurso.");
-          notify(msg, "error");
-          throw new Error(msg);
-        }
-        const { exam } = (await res.json()) as { exam: Exam };
-        setExams((prev) => prev.map((e) => (e.id === exam.id ? exam : e)));
-        notify("Dados do concurso atualizados.", "success");
-      } catch (err) {
-        if (isNetworkError(err)) {
-          notify("Sem conexão para atualizar o concurso.", "error");
+          notify(networkError, "error");
+          throw new Error(networkError);
         }
         throw err;
       }
@@ -323,29 +281,73 @@ export function StudyProvider({ children }: { children: React.ReactNode }) {
     [notify]
   );
 
+  const createExam = useCallback(
+    async (input: CreateExamInput) => {
+      const { exam, importedCount, data } = await requestJson<{
+        exam: Exam;
+        importedCount: number;
+        data: BootstrapData;
+      }>(
+        "/api/exams",
+        {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(input),
+        },
+        "Erro ao criar concurso.",
+        "Sem conexão para criar o concurso."
+      );
+      applyBootstrap(data);
+      setSelectedTopicId(null);
+      notify(
+        `Concurso "${exam.name}" criado!`,
+        "success",
+        importedCount > 0
+          ? `${importedCount} assuntos importados do CSV.`
+          : "Agora adicione assuntos ou importe um CSV no Edital."
+      );
+    },
+    [applyBootstrap, notify, requestJson]
+  );
+
+  const updateExam = useCallback(
+    async (
+      id: string,
+      patch: { name?: string; board?: string; examDate?: string | null }
+    ) => {
+      const { exam } = await requestJson<{ exam: Exam }>(
+        `/api/exams/${id}`,
+        {
+          method: "PATCH",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(patch),
+        },
+        "Erro ao atualizar concurso.",
+        "Sem conexão para atualizar o concurso."
+      );
+      setExams((prev) => prev.map((e) => (e.id === exam.id ? exam : e)));
+      notify("Dados do concurso atualizados.", "success");
+    },
+    [notify, requestJson]
+  );
+
   const deleteExam = useCallback(
     async (id: string) => {
       try {
-        const res = await fetch(`/api/exams/${id}`, { method: "DELETE" });
-        if (!res.ok) {
-          const msg = await parseApiError(res, "Erro ao excluir concurso.");
-          notify(msg, "error");
-          return;
-        }
-        const { data } = (await res.json()) as { data: BootstrapData };
+        const { data } = await requestJson<{ data: BootstrapData }>(
+          `/api/exams/${id}`,
+          { method: "DELETE" },
+          "Erro ao excluir concurso.",
+          "Sem conexão para excluir o concurso."
+        );
         applyBootstrap(data);
         setSelectedTopicId(null);
         notify("Concurso excluído.", "info");
-      } catch (err) {
-        notify(
-          isNetworkError(err)
-            ? "Sem conexão para excluir o concurso."
-            : "Erro ao excluir concurso.",
-          "error"
-        );
+      } catch {
+        // Error toast already shown by requestJson
       }
     },
-    [applyBootstrap, notify]
+    [applyBootstrap, notify, requestJson]
   );
 
   // Browser online/offline awareness
@@ -395,208 +397,159 @@ export function StudyProvider({ children }: { children: React.ReactNode }) {
 
   const logSession = useCallback(
     async (input: CreateSessionInput) => {
-      try {
-        const res = await fetch("/api/sessions", {
+      const { session, topic } = await requestJson<{
+        session: StudySession;
+        topic: Topic;
+      }>(
+        "/api/sessions",
+        {
           method: "POST",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify(input),
-        });
-        if (!res.ok) {
-          const msg = await parseApiError(res, "Erro ao registrar sessão.");
-          notify(msg, "error");
-          throw new Error(msg);
-        }
-        const { session, topic } = (await res.json()) as {
-          session: StudySession;
-          topic: Topic;
-        };
-        setSessions((prev) => [session, ...prev]);
-        setTopics((prev) => prev.map((t) => (t.id === topic.id ? topic : t)));
+        },
+        "Erro ao registrar sessão.",
+        "Sem conexão para salvar a sessão. Tente novamente."
+      );
+      setSessions((prev) => [session, ...prev]);
+      setTopics((prev) => prev.map((t) => (t.id === topic.id ? topic : t)));
 
-        const stageLabel = REVIEW_STAGE_META[topic.reviewStage]?.label;
-        const baseDetail =
-          input.sessionType === "revisao"
-            ? topic.nextReviewAt
-              ? `Próxima revisão em ${topic.nextReviewAt.split("-").reverse().slice(0, 2).join("/")} (${stageLabel}).`
-              : "Revisão registrada."
-            : input.markTheoryCompleted && topic.nextReviewAt
-            ? "Teoria concluída — revisão de 24h agendada."
-            : topic.status === "Em Andamento"
-            ? "Disciplina avançou no ciclo; assunto mantido em andamento."
-            : undefined;
+      const stageLabel = REVIEW_STAGE_META[topic.reviewStage]?.label;
+      const baseDetail =
+        input.sessionType === "revisao"
+          ? topic.nextReviewAt
+            ? `Próxima revisão em ${topic.nextReviewAt.split("-").reverse().slice(0, 2).join("/")} (${stageLabel}).`
+            : "Revisão registrada."
+          : input.markTheoryCompleted && topic.nextReviewAt
+          ? "Teoria concluída — revisão de 24h agendada."
+          : topic.status === "Em Andamento"
+          ? "Disciplina avançou no ciclo; assunto mantido em andamento."
+          : undefined;
 
-        const wrongCount = Math.max(0, input.questionsDone - input.questionsCorrect);
-        if (wrongCount > 0) {
-          const errorPrompt = `Você errou ${wrongCount} ${
-            wrongCount === 1 ? "questão" : "questões"
-          }.`;
-          notify(
-            `Estudo salvo em ${topic.code}`,
-            "success",
-            baseDetail ? `${baseDetail} ${errorPrompt}` : errorPrompt,
-            {
-              label: "Anotar no caderno",
-              onClick: () => {
-                setErrorModalTopicId(topic.id);
-                setErrorModalOpen(true);
-              },
-            }
-          );
-        } else {
-          notify(`Estudo salvo em ${topic.code}`, "success", baseDetail);
-        }
-      } catch (err) {
-        if (isNetworkError(err)) {
-          const msg = "Sem conexão para salvar a sessão. Tente novamente.";
-          notify(msg, "error");
-          throw new Error(msg);
-        }
-        throw err;
+      const wrongCount = Math.max(0, input.questionsDone - input.questionsCorrect);
+      if (wrongCount > 0) {
+        const errorPrompt = `Você errou ${wrongCount} ${
+          wrongCount === 1 ? "questão" : "questões"
+        }.`;
+        notify(
+          `Estudo salvo em ${topic.code}`,
+          "success",
+          baseDetail ? `${baseDetail} ${errorPrompt}` : errorPrompt,
+          {
+            label: "Anotar no caderno",
+            onClick: () => {
+              setErrorModalTopicId(topic.id);
+              setErrorModalOpen(true);
+            },
+          }
+        );
+      } else {
+        notify(`Estudo salvo em ${topic.code}`, "success", baseDetail);
       }
     },
-    [notify]
+    [notify, requestJson]
   );
 
   const removeSession = useCallback(
     async (id: string) => {
       try {
-        const res = await fetch(`/api/sessions/${id}`, { method: "DELETE" });
-        if (!res.ok) {
-          const msg = await parseApiError(res, "Erro ao remover sessão.");
-          notify(msg, "error");
-          return;
-        }
+        await requestJson(
+          `/api/sessions/${id}`,
+          { method: "DELETE" },
+          "Erro ao remover sessão.",
+          "Sem conexão para remover a sessão."
+        );
         await refresh();
         notify("Sessão removida e totais recalculados.", "info");
-      } catch (err) {
-        notify(
-          isNetworkError(err)
-            ? "Sem conexão para remover a sessão."
-            : "Erro ao remover sessão.",
-          "error"
-        );
+      } catch {
+        // Error toast already shown by requestJson
       }
     },
-    [notify, refresh]
+    [notify, refresh, requestJson]
   );
 
   const patchTopic = useCallback(
     async (id: string, patch: Record<string, unknown>) => {
-      try {
-        const res = await fetch(`/api/topics/${id}`, {
+      const { topic } = await requestJson<{ topic: Topic }>(
+        `/api/topics/${id}`,
+        {
           method: "PATCH",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify(patch),
-        });
-        if (!res.ok) {
-          const msg = await parseApiError(res, "Erro ao atualizar assunto.");
-          notify(msg, "error");
-          throw new Error(msg);
-        }
-        const { topic } = (await res.json()) as { topic: Topic };
-        setTopics((prev) => prev.map((t) => (t.id === topic.id ? topic : t)));
-      } catch (err) {
-        if (isNetworkError(err)) {
-          const msg = "Sem conexão para atualizar o assunto.";
-          notify(msg, "error");
-          throw new Error(msg);
-        }
-        throw err;
-      }
+        },
+        "Erro ao atualizar assunto.",
+        "Sem conexão para atualizar o assunto."
+      );
+      setTopics((prev) => prev.map((t) => (t.id === topic.id ? topic : t)));
     },
-    [notify]
+    [requestJson]
   );
 
   const addTopic = useCallback(
     async (input: CreateTopicInput) => {
-      try {
-        const res = await fetch("/api/topics", {
+      const { topic } = await requestJson<{ topic: Topic }>(
+        "/api/topics",
+        {
           method: "POST",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({ ...input, examId: activeExamIdRef.current }),
-        });
-        if (!res.ok) {
-          const msg = await parseApiError(res, "Erro ao criar assunto.");
-          notify(msg, "error");
-          throw new Error(msg);
-        }
-        const { topic } = (await res.json()) as { topic: Topic };
-        setTopics((prev) => [...prev, topic]);
-        notify(`Assunto ${topic.code} adicionado ao edital.`, "success");
-      } catch (err) {
-        if (isNetworkError(err)) {
-          const msg = "Sem conexão para criar o assunto.";
-          notify(msg, "error");
-          throw new Error(msg);
-        }
-        throw err;
-      }
+        },
+        "Erro ao criar assunto.",
+        "Sem conexão para criar o assunto."
+      );
+      setTopics((prev) => [...prev, topic]);
+      notify(`Assunto ${topic.code} adicionado ao edital.`, "success");
     },
-    [notify]
+    [notify, requestJson]
   );
 
   const removeTopic = useCallback(
     async (id: string) => {
       try {
-        const res = await fetch(`/api/topics/${id}`, { method: "DELETE" });
-        if (!res.ok) {
-          const msg = await parseApiError(res, "Erro ao excluir assunto.");
-          notify(msg, "error");
-          return;
-        }
+        await requestJson(
+          `/api/topics/${id}`,
+          { method: "DELETE" },
+          "Erro ao excluir assunto.",
+          "Sem conexão para excluir o assunto."
+        );
         setTopics((prev) => prev.filter((t) => t.id !== id));
         setSessions((prev) => prev.filter((s) => s.topicId !== id));
         setErrorNotes((prev) => prev.filter((e) => e.topicId !== id));
         setSelectedTopicId((cur) => (cur === id ? null : cur));
         notify("Assunto excluído do edital.", "info");
-      } catch (err) {
-        notify(
-          isNetworkError(err)
-            ? "Sem conexão para excluir o assunto."
-            : "Erro ao excluir assunto.",
-          "error"
-        );
+      } catch {
+        // Error toast already shown by requestJson
       }
     },
-    [notify]
+    [notify, requestJson]
   );
 
   const addErrorNote = useCallback(
     async (input: CreateErrorNoteInput) => {
-      try {
-        const res = await fetch("/api/errors", {
+      const { errorNote } = await requestJson<{ errorNote: ErrorNote }>(
+        "/api/errors",
+        {
           method: "POST",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify(input),
-        });
-        if (!res.ok) {
-          const msg = await parseApiError(res, "Erro ao salvar no caderno de erros.");
-          notify(msg, "error");
-          throw new Error(msg);
-        }
-        const { errorNote } = (await res.json()) as { errorNote: ErrorNote };
-        setErrorNotes((prev) => [errorNote, ...prev]);
-        notify(
-          "Erro salvo no caderno",
-          "success",
-          "Ele aparecerá junto nas revisões deste assunto."
-        );
-      } catch (err) {
-        if (isNetworkError(err)) {
-          const msg = "Sem conexão para salvar o erro.";
-          notify(msg, "error");
-          throw new Error(msg);
-        }
-        throw err;
-      }
+        },
+        "Erro ao salvar no caderno de erros.",
+        "Sem conexão para salvar o erro."
+      );
+      setErrorNotes((prev) => [errorNote, ...prev]);
+      notify(
+        "Erro salvo no caderno",
+        "success",
+        "Ele aparecerá junto nas revisões deste assunto."
+      );
     },
-    [notify]
+    [notify, requestJson]
   );
 
   const patchErrorNote = useCallback(
     async (
       id: string,
       patch: {
+        topicId?: string;
         questionSummary?: string;
         correction?: string;
         cause?: ErrorCause;
@@ -607,59 +560,52 @@ export function StudyProvider({ children }: { children: React.ReactNode }) {
       }
     ) => {
       try {
-        const res = await fetch(`/api/errors/${id}`, {
-          method: "PATCH",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify(patch),
-        });
-        if (!res.ok) {
-          const msg = await parseApiError(res, "Erro ao atualizar anotação.");
-          notify(msg, "error");
-          return;
-        }
-        const { errorNote } = (await res.json()) as { errorNote: ErrorNote };
+        const { errorNote } = await requestJson<{ errorNote: ErrorNote }>(
+          `/api/errors/${id}`,
+          {
+            method: "PATCH",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify(patch),
+          },
+          "Erro ao atualizar anotação.",
+          "Sem conexão para atualizar a anotação."
+        );
         setErrorNotes((prev) =>
           prev.map((e) => (e.id === errorNote.id ? errorNote : e))
         );
-      } catch (err) {
-        notify(
-          isNetworkError(err)
-            ? "Sem conexão para atualizar a anotação."
-            : "Erro ao atualizar anotação.",
-          "error"
-        );
+      } catch {
+        // Error toast already shown by requestJson
       }
     },
-    [notify]
+    [requestJson]
   );
 
   const removeErrorNote = useCallback(
     async (id: string) => {
       try {
-        const res = await fetch(`/api/errors/${id}`, { method: "DELETE" });
-        if (!res.ok) {
-          const msg = await parseApiError(res, "Erro ao excluir anotação.");
-          notify(msg, "error");
-          return;
-        }
+        await requestJson(
+          `/api/errors/${id}`,
+          { method: "DELETE" },
+          "Erro ao excluir anotação.",
+          "Sem conexão para excluir a anotação."
+        );
         setErrorNotes((prev) => prev.filter((e) => e.id !== id));
         notify("Erro removido do caderno.", "info");
-      } catch (err) {
-        notify(
-          isNetworkError(err)
-            ? "Sem conexão para excluir a anotação."
-            : "Erro ao excluir anotação.",
-          "error"
-        );
+      } catch {
+        // Error toast already shown by requestJson
       }
     },
-    [notify]
+    [notify, requestJson]
   );
 
   const importCSV = useCallback(
     async (csvText: string, mode: "merge" | "replace") => {
-      try {
-        const res = await fetch("/api/topics", {
+      const result = await requestJson<{
+        importedCount: number;
+        data: BootstrapData;
+      }>(
+        "/api/topics",
+        {
           method: "POST",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({
@@ -667,35 +613,21 @@ export function StudyProvider({ children }: { children: React.ReactNode }) {
             mode,
             examId: activeExamIdRef.current,
           }),
-        });
-        if (!res.ok) {
-          const msg = await parseApiError(res, "Falha ao importar CSV.");
-          notify(msg, "error");
-          throw new Error(msg);
-        }
-        const result = (await res.json()) as {
-          importedCount: number;
-          data: BootstrapData;
-        };
-        applyBootstrap(result.data);
-        notify(
-          `${result.importedCount} assuntos importados.`,
-          "success",
-          mode === "merge"
-            ? "Seu progresso anterior foi preservado."
-            : "Lista substituída pelo novo CSV."
-        );
-        return result.importedCount;
-      } catch (err) {
-        if (isNetworkError(err)) {
-          const msg = "Sem conexão para importar o CSV.";
-          notify(msg, "error");
-          throw new Error(msg);
-        }
-        throw err;
-      }
+        },
+        "Falha ao importar CSV.",
+        "Sem conexão para importar o CSV."
+      );
+      applyBootstrap(result.data);
+      notify(
+        `${result.importedCount} assuntos importados.`,
+        "success",
+        mode === "merge"
+          ? "Seu progresso anterior foi preservado."
+          : "Lista substituída pelo novo CSV."
+      );
+      return result.importedCount;
     },
-    [notify]
+    [applyBootstrap, notify, requestJson]
   );
 
   const saveSettings = useCallback(
@@ -758,13 +690,18 @@ export function StudyProvider({ children }: { children: React.ReactNode }) {
     setLogModalOpen(false);
   }, []);
 
-  const openErrorModal = useCallback((topicId?: string) => {
-    setErrorModalTopicId(topicId);
-    setErrorModalOpen(true);
-  }, []);
+  const openErrorModal = useCallback(
+    (topicId?: string, noteToEdit?: ErrorNote) => {
+      setEditingErrorNote(noteToEdit ?? null);
+      setErrorModalTopicId(noteToEdit?.topicId ?? topicId);
+      setErrorModalOpen(true);
+    },
+    []
+  );
 
   const closeErrorModal = useCallback(() => {
     setErrorModalOpen(false);
+    setEditingErrorNote(null);
   }, []);
 
   const openExamModal = useCallback((exam?: Exam) => {
@@ -793,7 +730,6 @@ export function StudyProvider({ children }: { children: React.ReactNode }) {
       sessions,
       settings,
       errorNotes,
-      storageMode,
       loading,
       error,
       isOffline,
@@ -818,6 +754,7 @@ export function StudyProvider({ children }: { children: React.ReactNode }) {
       closeLogModal,
       errorModalOpen,
       errorModalTopicId,
+      editingErrorNote,
       openErrorModal,
       closeErrorModal,
       examModalOpen,
@@ -836,7 +773,6 @@ export function StudyProvider({ children }: { children: React.ReactNode }) {
       sessions,
       settings,
       errorNotes,
-      storageMode,
       loading,
       error,
       isOffline,
@@ -861,6 +797,7 @@ export function StudyProvider({ children }: { children: React.ReactNode }) {
       closeLogModal,
       errorModalOpen,
       errorModalTopicId,
+      editingErrorNote,
       openErrorModal,
       closeErrorModal,
       examModalOpen,

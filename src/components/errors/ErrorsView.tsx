@@ -19,6 +19,7 @@ import {
   FileCode2,
   Layers,
   Globe,
+  Pencil,
 } from "lucide-react";
 import { clsx } from "clsx";
 import { useStudy } from "../StudyProvider";
@@ -95,7 +96,7 @@ export function ErrorsView() {
     if (scope === "all") {
       void fetchGlobalNotes();
     }
-  }, [scope, fetchGlobalNotes, errorNotes.length]);
+  }, [scope, fetchGlobalNotes, errorNotes]);
 
   // Close export dropdown on outside click or Escape
   useEffect(() => {
@@ -569,7 +570,7 @@ export function ErrorsView() {
                 </div>
 
                 {/* Question / Mistake Prompt */}
-                <div className="text-[15.5px] font-bold tracking-[-0.015em] text-[#0F1419] leading-relaxed">
+                <div className="text-[15.5px] font-bold tracking-[-0.015em] text-[#0F1419] leading-relaxed whitespace-pre-line break-words">
                   {note.questionSummary}
                 </div>
 
@@ -601,7 +602,7 @@ export function ErrorsView() {
                       transition={TRANSITION_FAST}
                       className="overflow-hidden"
                     >
-                      <div className="p-4 rounded-xl bg-[#EDF7F3] border border-[#C5E2D7] text-[14.5px] text-[#1F2937] leading-relaxed">
+                      <div className="p-4 rounded-xl bg-[#EDF7F3] border border-[#C5E2D7] text-[14.5px] text-[#1F2937] leading-relaxed whitespace-pre-line break-words">
                         <span className="text-xs font-bold uppercase tracking-wide text-[#144A3C] block mb-1">
                           Regra / Correção
                         </span>
@@ -678,14 +679,26 @@ export function ErrorsView() {
                       </TactileButton>
                     </div>
                   ) : (
-                    <button
-                      type="button"
-                      onClick={() => setConfirmDeleteId(note.id)}
-                      aria-label="Excluir erro"
-                      className="p-2 rounded-lg text-[#8C95A6] hover:text-[#9F3D52] hover:bg-[#FDF3F5] cursor-pointer"
-                    >
-                      <Trash2 className="w-4 h-4" />
-                    </button>
+                    <div className="flex items-center gap-1">
+                      <button
+                        type="button"
+                        onClick={() => openErrorModal(note.topicId, note)}
+                        aria-label="Editar erro"
+                        title="Editar registro"
+                        className="p-2 rounded-lg text-[#8C95A6] hover:text-[#164E3F] hover:bg-[#EDF7F3] transition-colors cursor-pointer"
+                      >
+                        <Pencil className="w-4 h-4" />
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setConfirmDeleteId(note.id)}
+                        aria-label="Excluir erro"
+                        title="Excluir registro"
+                        className="p-2 rounded-lg text-[#8C95A6] hover:text-[#9F3D52] hover:bg-[#FDF3F5] transition-colors cursor-pointer"
+                      >
+                        <Trash2 className="w-4 h-4" />
+                      </button>
+                    </div>
                   )}
                 </div>
               </motion.div>

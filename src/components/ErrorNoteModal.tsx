@@ -1,16 +1,14 @@
 "use client";
 
 import React, { useEffect, useMemo, useRef, useState } from "react";
-import { AnimatePresence, motion } from "framer-motion";
-import { X, AlertCircle, ImagePlus, Link2, Trash2 } from "lucide-react";
+import { AlertCircle, ImagePlus, Link2, Trash2 } from "lucide-react";
 import { clsx } from "clsx";
 import { useStudy } from "./StudyProvider";
 import { ERROR_CAUSE_LABELS, ErrorCause } from "@/lib/types";
 import {
-  EASE_CALM,
+  ModalShell,
   TactileButton,
   TopicCombobox,
-  TRANSITION_FAST,
 } from "./ui/MotionPrimitives";
 
 const CAUSES: ErrorCause[] = [
@@ -71,9 +69,13 @@ export function ErrorNoteModal() {
     topics,
     errorModalOpen,
     errorModalTopicId,
+    editingErrorNote,
     closeErrorModal,
     addErrorNote,
+    patchErrorNote,
+    notify,
   } = useStudy();
+  const isEditing = Boolean(editingErrorNote);
 
   const activeTopics = useMemo(
     () => topics.filter((t) => t.status !== "Descartada"),
@@ -93,14 +95,23 @@ export function ErrorNoteModal() {
 
   useEffect(() => {
     if (!errorModalOpen) return;
-    setTopicId(errorModalTopicId || activeTopics[0]?.id || "");
-    setCause("pegadinha_banca");
-    setQuestionUrl("");
-    setQuestionSummary("");
-    setCorrection("");
-    setImageData(null);
+    if (editingErrorNote) {
+      setTopicId(editingErrorNote.topicId);
+      setCause(editingErrorNote.cause);
+      setQuestionUrl(editingErrorNote.questionUrl || "");
+      setQuestionSummary(editingErrorNote.questionSummary);
+      setCorrection(editingErrorNote.correction);
+      setImageData(editingErrorNote.imageData ?? null);
+    } else {
+      setTopicId(errorModalTopicId || activeTopics[0]?.id || "");
+      setCause("pegadinha_banca");
+      setQuestionUrl("");
+      setQuestionSummary("");
+      setCorrection("");
+      setImageData(null);
+    }
     setFormError(null);
-  }, [errorModalOpen, errorModalTopicId, activeTopics]);
+  }, [errorModalOpen, errorModalTopicId, editingErrorNote, activeTopics]);
 
   async function processImageFile(file: File) {
     if (!file.type.startsWith("image/")) {
@@ -165,14 +176,27 @@ export function ErrorNoteModal() {
 
     setSaving(true);
     try {
-      await addErrorNote({
-        topicId,
-        cause,
-        questionUrl: questionUrl.trim(),
-        questionSummary: questionSummary.trim(),
-        correction: correction.trim(),
-        imageData,
-      });
+      if (editingErrorNote) {
+        const canChangeTopic = activeTopics.some((t) => t.id === topicId);
+        await patchErrorNote(editingErrorNote.id, {
+          ...(canChangeTopic ? { topicId } : {}),
+          cause,
+          questionUrl: questionUrl.trim(),
+          questionSummary: questionSummary.trim(),
+          correction: correction.trim(),
+          imageData,
+        });
+        notify("Registro do caderno atualizado!", "success");
+      } else {
+        await addErrorNote({
+          topicId,
+          cause,
+          questionUrl: questionUrl.trim(),
+          questionSummary: questionSummary.trim(),
+          correction: correction.trim(),
+          imageData,
+        });
+      }
       closeErrorModal();
     } catch (err) {
       setFormError(
@@ -184,52 +208,26 @@ export function ErrorNoteModal() {
   }
 
   return (
-    <AnimatePresence>
-      {errorModalOpen && (
-        <div
-          onPaste={handlePaste}
-          className="fixed inset-0 z-[60] flex items-center justify-center p-4 sm:p-6"
-        >
-          <motion.div
-            initial={{ opacity: 0 }}
-            animate={{ opacity: 1 }}
-            exit={{ opacity: 0 }}
-            transition={TRANSITION_FAST}
-            onClick={closeErrorModal}
-            className="fixed inset-0 bg-[#1B2230]/55 backdrop-blur-[4px]"
-          />
-
-          <motion.div
-            initial={{ opacity: 0, y: 12, scale: 0.985 }}
-            animate={{ opacity: 1, y: 0, scale: 1 }}
-            exit={{ opacity: 0, y: 8, scale: 0.99 }}
-            transition={{ duration: 0.22, ease: EASE_CALM }}
-            className="relative z-10 w-full max-w-5xl bg-white rounded-2xl border-2 border-[#164E3F]/65 ring-4 ring-[#1B2230]/10 shadow-[0_32px_90px_rgba(24,31,45,0.36),0_10px_28px_rgba(24,31,45,0.18)] max-h-[92vh] flex flex-col overflow-hidden"
-          >
-            {/* Header */}
-            <div className="px-7 py-4 border-b border-[#0F3D31] bg-[#164E3F] flex items-center justify-between gap-4">
-              <div>
-                <h2 className="text-[18px] font-bold text-white">
-                  Novo registro no Caderno de Erros
-                </h2>
-                <p className="text-[13px] text-[#C8E4DA]">
-                  Fica vinculado ao assunto para revisão ativa. Dica: cole um print com Ctrl+V em qualquer lugar desta janela.
-                </p>
-              </div>
-              <button
-                type="button"
-                onClick={closeErrorModal}
-                aria-label="Fechar"
-                className="p-2 rounded-xl text-[#C8E4DA] hover:text-white hover:bg-white/15 cursor-pointer"
-              >
-                <X className="w-5 h-5" />
-              </button>
-            </div>
-
-            <form
-              onSubmit={handleSubmit}
-              className="flex-1 overflow-y-auto flex flex-col"
-            >
+    <ModalShell
+      open={errorModalOpen}
+      onClose={closeErrorModal}
+      onPaste={handlePaste}
+      maxWidthClass="max-w-5xl"
+      title={
+        isEditing
+          ? "Editar registro no Caderno de Erros"
+          : "Novo registro no Caderno de Erros"
+      }
+      subtitle={
+        isEditing
+          ? "Atualize a descrição, regra, link ou print. Você também pode colar um novo print com Ctrl+V."
+          : "Fica vinculado ao assunto para revisão ativa. Dica: cole um print com Ctrl+V em qualquer lugar desta janela."
+      }
+    >
+      <form
+        onSubmit={handleSubmit}
+        className="flex-1 overflow-y-auto flex flex-col"
+      >
               <div className="p-7 grid grid-cols-1 lg:grid-cols-12 gap-7">
                 {/* Left: Assunto + Causa + Link/ID + Print */}
                 <div className="lg:col-span-6 space-y-4">
@@ -237,11 +235,17 @@ export function ErrorNoteModal() {
                     <label className="text-[13.5px] font-semibold text-[#2B3445]">
                       Assunto
                     </label>
-                    <TopicCombobox
-                      topics={activeTopics}
-                      value={topicId}
-                      onChange={setTopicId}
-                    />
+                    {!isEditing || activeTopics.some((t) => t.id === topicId) ? (
+                      <TopicCombobox
+                        topics={activeTopics}
+                        value={topicId}
+                        onChange={setTopicId}
+                      />
+                    ) : (
+                      <div className="px-3.5 py-2.5 rounded-xl bg-[#F6F7F9] border border-[#DCE1EA] text-[13px] text-[#556070]">
+                        Assunto vinculado a outro concurso (mantido ao salvar)
+                      </div>
+                    )}
                   </div>
 
                   <div className="space-y-1.5">
@@ -389,13 +393,14 @@ export function ErrorNoteModal() {
                   size="md"
                   disabled={saving || compressing}
                 >
-                  {saving ? "Salvando..." : "Salvar no caderno"}
+                  {saving
+                    ? "Salvando..."
+                    : isEditing
+                    ? "Salvar alterações"
+                    : "Salvar no caderno"}
                 </TactileButton>
               </div>
-            </form>
-          </motion.div>
-        </div>
-      )}
-    </AnimatePresence>
+      </form>
+    </ModalShell>
   );
 }

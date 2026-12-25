@@ -222,7 +222,7 @@ export function ReviewsView() {
                       Marcar erro dominado
                     </button>
                   </div>
-                  <div className="font-semibold text-[#0F1419]">
+                  <div className="font-semibold text-[#0F1419] whitespace-pre-line break-words">
                     {err.questionSummary}
                   </div>
                   {err.questionUrl && (
@@ -248,7 +248,7 @@ export function ReviewsView() {
                       className="max-h-36 rounded-lg border border-[#E6E9F0] object-contain bg-[#F8F9FB] p-1"
                     />
                   )}
-                  <div className="text-[#2B3445] bg-[#EDF7F3] px-3 py-2 rounded-lg">
+                  <div className="text-[#2B3445] bg-[#EDF7F3] px-3 py-2 rounded-lg whitespace-pre-line break-words">
                     <strong className="text-[#144A3C]">Regra:</strong>{" "}
                     {err.correction}
                   </div>
