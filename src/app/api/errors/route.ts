@@ -1,12 +1,22 @@
 import { NextRequest, NextResponse } from "next/server";
-import { createErrorNote, getBootstrapData } from "@/db/repository";
+import {
+  createErrorNote,
+  getBootstrapData,
+  listAllErrorNotesWithContext,
+} from "@/db/repository";
 import { formatServerError } from "@/lib/errors";
 
 export const dynamic = "force-dynamic";
 
-export async function GET() {
+export async function GET(req: NextRequest) {
   try {
-    const data = await getBootstrapData();
+    const scope = req.nextUrl.searchParams.get("scope");
+    if (scope === "all") {
+      const errorNotes = await listAllErrorNotesWithContext();
+      return NextResponse.json({ errorNotes });
+    }
+    const examId = req.nextUrl.searchParams.get("examId");
+    const data = await getBootstrapData(examId);
     return NextResponse.json({ errorNotes: data.errorNotes });
   } catch (error) {
     console.error("GET /api/errors error:", error);

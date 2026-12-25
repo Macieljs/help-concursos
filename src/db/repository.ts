@@ -27,6 +27,7 @@ import {
   CreateTopicInput,
   ErrorCause,
   ErrorNote,
+  ErrorNoteWithContext,
   Exam,
   PRIORITY_LABELS,
   ReviewStage,
@@ -926,6 +927,66 @@ export async function updateSettings(
     await db.insert(studySettingsTable).values(next);
   }
   return next;
+}
+
+export async function listAllErrorNotesWithContext(): Promise<
+  ErrorNoteWithContext[]
+> {
+  if (!hasDatabaseUrl()) {
+    const store = await readLocalStore();
+    const examMap = new Map(store.exams.map((e) => [e.id, e]));
+    const topicMap = new Map(store.topics.map((t) => [t.id, t]));
+    return store.errorNotes
+      .slice()
+      .sort((a, b) => b.createdAt.localeCompare(a.createdAt))
+      .map((note) => {
+        const exam = examMap.get(note.examId);
+        const topic = topicMap.get(note.topicId);
+        return {
+          ...note,
+          examName: exam?.name ?? "Concurso",
+          examBoard: exam?.board ?? "",
+          topicCode: topic?.code ?? "",
+          topicTitle: topic?.title ?? "Assunto removido",
+          topicDiscipline: topic?.discipline ?? "Geral",
+        };
+      });
+  }
+
+  await ensureNeonSeeded();
+  const db = getDb();
+  const [examRows, topicRows, errorRows] = await Promise.all([
+    db.select().from(examsTable),
+    db
+      .select({
+        id: topicsTable.id,
+        code: topicsTable.code,
+        title: topicsTable.title,
+        discipline: topicsTable.discipline,
+      })
+      .from(topicsTable),
+    db
+      .select()
+      .from(errorNotesTable)
+      .orderBy(desc(errorNotesTable.createdAt)),
+  ]);
+
+  const examMap = new Map(examRows.map((e) => [e.id, e]));
+  const topicMap = new Map(topicRows.map((t) => [t.id, t]));
+
+  return errorRows.map((row) => {
+    const note = mapErrorNoteRow(row);
+    const exam = examMap.get(note.examId);
+    const topic = topicMap.get(note.topicId);
+    return {
+      ...note,
+      examName: exam?.name ?? "Concurso",
+      examBoard: exam?.board ?? "",
+      topicCode: topic?.code ?? "",
+      topicTitle: topic?.title ?? "Assunto removido",
+      topicDiscipline: topic?.discipline ?? "Geral",
+    };
+  });
 }
 
 export async function createErrorNote(

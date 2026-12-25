@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useMemo, useState } from "react";
+import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { AnimatePresence, motion } from "framer-motion";
 import {
   Plus,
@@ -13,11 +13,27 @@ import {
   ExternalLink,
   Hash,
   X,
+  Download,
+  FileText,
+  Printer,
+  FileCode2,
+  Layers,
+  Globe,
 } from "lucide-react";
 import { clsx } from "clsx";
 import { useStudy } from "../StudyProvider";
-import { ERROR_CAUSE_LABELS, ErrorCause } from "@/lib/types";
+import {
+  ERROR_CAUSE_LABELS,
+  ErrorCause,
+  ErrorNoteWithContext,
+} from "@/lib/types";
 import { formatShortDateBR } from "@/lib/study-engine";
+import {
+  exportErrorsToAnkiCSV,
+  exportErrorsToMarkdown,
+  exportErrorsToWordDoc,
+  printErrorsAsPDF,
+} from "@/lib/error-export";
 import {
   PageHeader,
   PageTransition,
@@ -27,9 +43,12 @@ import {
 } from "../ui/MotionPrimitives";
 
 type StatusFilter = "open" | "resolved" | "all";
+type ScopeFilter = "current" | "all";
 
 export function ErrorsView() {
   const {
+    activeExam,
+    exams,
     topics,
     errorNotes,
     openErrorModal,
@@ -39,41 +58,105 @@ export function ErrorsView() {
     notify,
   } = useStudy();
 
+  const [scope, setScope] = useState<ScopeFilter>("current");
+  const [globalNotes, setGlobalNotes] = useState<ErrorNoteWithContext[]>([]);
+  const [loadingGlobal, setLoadingGlobal] = useState(false);
+
   const [statusFilter, setStatusFilter] = useState<StatusFilter>("open");
   const [causeFilter, setCauseFilter] = useState<ErrorCause | "all">("all");
   const [search, setSearch] = useState("");
   const [revealed, setRevealed] = useState<Record<string, boolean>>({});
   const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
   const [lightboxImage, setLightboxImage] = useState<string | null>(null);
+  const [exportMenuOpen, setExportMenuOpen] = useState(false);
+  const exportMenuRef = useRef<HTMLDivElement | null>(null);
 
   const topicMap = useMemo(
     () => new Map(topics.map((t) => [t.id, t])),
     [topics]
   );
 
+  const fetchGlobalNotes = useCallback(async () => {
+    setLoadingGlobal(true);
+    try {
+      const res = await fetch("/api/errors?scope=all", { cache: "no-store" });
+      if (!res.ok) throw new Error("Não foi possível carregar o acervo global.");
+      const data = (await res.json()) as { errorNotes: ErrorNoteWithContext[] };
+      setGlobalNotes(data.errorNotes ?? []);
+    } catch {
+      notify("Não foi possível carregar erros de todos os concursos.", "error");
+      setScope("current");
+    } finally {
+      setLoadingGlobal(false);
+    }
+  }, [notify]);
+
+  useEffect(() => {
+    if (scope === "all") {
+      void fetchGlobalNotes();
+    }
+  }, [scope, fetchGlobalNotes, errorNotes.length]);
+
+  // Close export dropdown on outside click or Escape
+  useEffect(() => {
+    if (!exportMenuOpen) return;
+    const onMouseDown = (e: MouseEvent) => {
+      if (
+        exportMenuRef.current &&
+        !exportMenuRef.current.contains(e.target as Node)
+      ) {
+        setExportMenuOpen(false);
+      }
+    };
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "Escape") setExportMenuOpen(false);
+    };
+    document.addEventListener("mousedown", onMouseDown);
+    document.addEventListener("keydown", onKeyDown);
+    return () => {
+      document.removeEventListener("mousedown", onMouseDown);
+      document.removeEventListener("keydown", onKeyDown);
+    };
+  }, [exportMenuOpen]);
+
+  // Unify current exam notes and global notes into one clean ErrorNoteWithContext shape
+  const sourceNotes: ErrorNoteWithContext[] = useMemo(() => {
+    if (scope === "all") return globalNotes;
+    return errorNotes.map((n) => {
+      const t = topicMap.get(n.topicId);
+      return {
+        ...n,
+        examName: activeExam.name,
+        examBoard: activeExam.board,
+        topicCode: t?.code ?? "",
+        topicTitle: t?.title ?? "Assunto",
+        topicDiscipline: t?.discipline ?? "Geral",
+      };
+    });
+  }, [scope, globalNotes, errorNotes, topicMap, activeExam]);
+
   const stats = useMemo(() => {
-    const openCount = errorNotes.filter((e) => !e.resolved).length;
-    const resolvedCount = errorNotes.filter((e) => e.resolved).length;
-    const totalReviews = errorNotes.reduce((a, e) => a + e.reviewedCount, 0);
+    const openCount = sourceNotes.filter((e) => !e.resolved).length;
+    const resolvedCount = sourceNotes.filter((e) => e.resolved).length;
+    const totalReviews = sourceNotes.reduce((a, e) => a + e.reviewedCount, 0);
     return { openCount, resolvedCount, totalReviews };
-  }, [errorNotes]);
+  }, [sourceNotes]);
 
   const filtered = useMemo(() => {
     const q = search.trim().toLowerCase();
-    return errorNotes.filter((e) => {
+    return sourceNotes.filter((e) => {
       if (statusFilter === "open" && e.resolved) return false;
       if (statusFilter === "resolved" && !e.resolved) return false;
       if (causeFilter !== "all" && e.cause !== causeFilter) return false;
       if (q) {
-        const topic = topicMap.get(e.topicId);
         const hay = `${e.questionSummary} ${e.correction} ${e.questionUrl ?? ""} ${
-          topic?.code ?? ""
-        } ${topic?.title ?? ""} ${topic?.discipline ?? ""}`.toLowerCase();
+          e.topicCode
+        } ${e.topicTitle} ${e.topicDiscipline} ${e.examName}`.toLowerCase();
         if (!hay.includes(q)) return false;
       }
       return true;
     });
-  }, [errorNotes, statusFilter, causeFilter, search, topicMap]);
+  }, [sourceNotes, statusFilter, causeFilter, search]);
 
   function toggleReveal(id: string) {
     setRevealed((prev) => ({ ...prev, [id]: !prev[id] }));
@@ -81,115 +164,308 @@ export function ErrorsView() {
 
   async function handleReviewIncrement(id: string) {
     await patchErrorNote(id, { incrementReview: true });
+    if (scope === "all") {
+      setGlobalNotes((prev) =>
+        prev.map((n) =>
+          n.id === id ? { ...n, reviewedCount: n.reviewedCount + 1 } : n
+        )
+      );
+    }
     notify("Revisão do erro contabilizada (+1).", "success");
   }
 
   async function handleToggleResolved(id: string, nextResolved: boolean) {
     await patchErrorNote(id, { resolved: nextResolved });
+    if (scope === "all") {
+      setGlobalNotes((prev) =>
+        prev.map((n) => (n.id === id ? { ...n, resolved: nextResolved } : n))
+      );
+    }
     notify(
       nextResolved ? "Erro marcado como dominado!" : "Erro reaberto para revisão.",
       nextResolved ? "success" : "info"
     );
   }
 
+  async function handleDelete(id: string) {
+    await removeErrorNote(id);
+    if (scope === "all") {
+      setGlobalNotes((prev) => prev.filter((n) => n.id !== id));
+    }
+    setConfirmDeleteId(null);
+  }
+
+  function handleExport(format: "word" | "pdf" | "md" | "anki") {
+    const targetNotes = filtered.length > 0 ? filtered : sourceNotes;
+    if (targetNotes.length === 0) {
+      notify("Nenhum erro para exportar ainda.", "info");
+      setExportMenuOpen(false);
+      return;
+    }
+
+    const meta = {
+      title: scope === "all" ? "Acervo Geral de Concursos" : activeExam.name,
+      subtitle:
+        scope === "all"
+          ? "Todos os concursos salvos"
+          : activeExam.board,
+      includeExamBadge: scope === "all",
+    };
+
+    if (format === "word") {
+      exportErrorsToWordDoc(targetNotes, meta);
+      notify("Caderno exportado para Word (.doc)!", "success");
+    } else if (format === "pdf") {
+      printErrorsAsPDF(targetNotes, meta);
+    } else if (format === "md") {
+      exportErrorsToMarkdown(targetNotes, meta);
+      notify("Markdown (.md) exportado para Notion/Obsidian!", "success");
+    } else {
+      exportErrorsToAnkiCSV(targetNotes, meta);
+      notify("Flashcards (.csv) exportados para o Anki!", "success");
+    }
+    setExportMenuOpen(false);
+  }
+
+  const exportCount = filtered.length > 0 ? filtered.length : sourceNotes.length;
+
   return (
     <PageTransition className="space-y-8">
-      {/* Separated Header Band */}
       <PageHeader
         title="Caderno de erros"
-        subtitle="Registre pegadinhas da banca e teste sua memória ativa durante as revisões."
+        subtitle="Digitalize suas pegadinhas para revisar agora e levar seu acervo para outras provas."
         actions={
-          <TactileButton
-            variant="primary"
-            size="md"
-            onClick={() => openErrorModal()}
-          >
-            <Plus className="w-4 h-4" />
-            Anotar erro
-          </TactileButton>
+          <div className="flex items-center gap-2.5">
+            {/* Export Dropdown */}
+            <div ref={exportMenuRef} className="relative">
+              <TactileButton
+                variant="secondary"
+                size="md"
+                onClick={() => setExportMenuOpen((v) => !v)}
+                disabled={sourceNotes.length === 0}
+                aria-expanded={exportMenuOpen}
+                title="Exportar seu caderno de erros"
+              >
+                <Download className="w-4 h-4" />
+                Exportar
+              </TactileButton>
+
+              <AnimatePresence>
+                {exportMenuOpen && (
+                  <motion.div
+                    initial={{ opacity: 0, y: -4, scale: 0.98 }}
+                    animate={{ opacity: 1, y: 0, scale: 1 }}
+                    exit={{ opacity: 0, y: -4, scale: 0.98 }}
+                    transition={TRANSITION_FAST}
+                    className="absolute right-0 mt-2 z-40 w-64 bg-white rounded-2xl border border-[#DCE2EA] shadow-[0_18px_48px_rgba(15,20,25,0.16)] p-1.5 space-y-0.5"
+                  >
+                    <div className="px-3 py-1.5 text-[11px] font-semibold uppercase tracking-wide text-[#6B7280]">
+                      Exportar {exportCount}{" "}
+                      {exportCount === 1 ? "registro" : "registros"}
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => handleExport("word")}
+                      className="w-full px-3 py-2.5 rounded-xl hover:bg-[#F3F6F5] flex items-start gap-2.5 text-left transition-colors cursor-pointer"
+                    >
+                      <FileText className="w-4 h-4 text-[#164E3F] shrink-0 mt-0.5" />
+                      <div>
+                        <div className="text-[13.5px] font-semibold text-[#0F1419]">
+                          Word (.doc)
+                        </div>
+                        <div className="text-[11.5px] text-[#6B7280]">
+                          Abre no Word/Google Docs com prints
+                        </div>
+                      </div>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => handleExport("pdf")}
+                      className="w-full px-3 py-2.5 rounded-xl hover:bg-[#F3F6F5] flex items-start gap-2.5 text-left transition-colors cursor-pointer"
+                    >
+                      <Printer className="w-4 h-4 text-[#164E3F] shrink-0 mt-0.5" />
+                      <div>
+                        <div className="text-[13.5px] font-semibold text-[#0F1419]">
+                          PDF / Imprimir
+                        </div>
+                        <div className="text-[11.5px] text-[#6B7280]">
+                          Apostila limpa para revisão ou véspera
+                        </div>
+                      </div>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => handleExport("md")}
+                      className="w-full px-3 py-2.5 rounded-xl hover:bg-[#F3F6F5] flex items-start gap-2.5 text-left transition-colors cursor-pointer"
+                    >
+                      <FileCode2 className="w-4 h-4 text-[#164E3F] shrink-0 mt-0.5" />
+                      <div>
+                        <div className="text-[13.5px] font-semibold text-[#0F1419]">
+                          Markdown (.md)
+                        </div>
+                        <div className="text-[11.5px] text-[#6B7280]">
+                          Pronto para Notion ou Obsidian
+                        </div>
+                      </div>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => handleExport("anki")}
+                      className="w-full px-3 py-2.5 rounded-xl hover:bg-[#F3F6F5] flex items-start gap-2.5 text-left transition-colors cursor-pointer"
+                    >
+                      <Layers className="w-4 h-4 text-[#164E3F] shrink-0 mt-0.5" />
+                      <div>
+                        <div className="text-[13.5px] font-semibold text-[#0F1419]">
+                          Anki (.csv)
+                        </div>
+                        <div className="text-[11.5px] text-[#6B7280]">
+                          Flashcards Frente e Verso com tags
+                        </div>
+                      </div>
+                    </button>
+                  </motion.div>
+                )}
+              </AnimatePresence>
+            </div>
+
+            <TactileButton
+              variant="primary"
+              size="md"
+              onClick={() => openErrorModal()}
+            >
+              <Plus className="w-4 h-4" />
+              Anotar erro
+            </TactileButton>
+          </div>
         }
       />
 
-      {/* Highlighted Summary Boxes */}
+      {/* Summary Boxes */}
       <div className="grid grid-cols-3 gap-4 tabular-nums">
         <div className="p-4 rounded-2xl bg-white border border-[#E2E6EE] surface-elevated card-hover">
           <div className="text-[13px] font-medium text-[#556070]">Em aberto</div>
-          <div className="text-[26px] font-bold text-[#1F2937] mt-1 leading-none">
+          <div className="text-[26px] font-extrabold text-[#0F1419] mt-1 leading-none">
             {stats.openCount}
           </div>
         </div>
         <div className="p-4 rounded-2xl bg-white border border-[#E2E6EE] surface-elevated card-hover">
           <div className="text-[13px] font-medium text-[#556070]">Dominados</div>
-          <div className="text-[26px] font-bold text-[#164E3F] mt-1 leading-none">
+          <div className="text-[26px] font-extrabold text-[#164E3F] mt-1 leading-none">
             {stats.resolvedCount}
           </div>
         </div>
         <div className="p-4 rounded-2xl bg-white border border-[#E2E6EE] surface-elevated card-hover">
           <div className="text-[13px] font-medium text-[#556070]">Revisões ativas</div>
-          <div className="text-[26px] font-bold text-[#1F2937] mt-1 leading-none">
+          <div className="text-[26px] font-extrabold text-[#0F1419] mt-1 leading-none">
             {stats.totalReviews}
           </div>
         </div>
       </div>
 
-      {/* Filters */}
-      <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3">
-        <div className="flex flex-wrap items-center gap-2.5">
-          <SegmentedControl
-            layoutId="errors-status-filter"
-            value={statusFilter}
-            onChange={setStatusFilter}
-            options={[
-              { value: "open", label: "Em aberto" },
-              { value: "resolved", label: "Dominados" },
-              { value: "all", label: "Todos" },
-            ]}
-          />
-
-          <div className="flex flex-wrap items-center gap-1">
-            {(["all", "pegadinha_banca", "lacuna_teorica", "esquecimento", "falta_atencao"] as const).map(
-              (c) => {
-                const active = causeFilter === c;
-                return (
-                  <button
-                    key={c}
-                    type="button"
-                    onClick={() => setCauseFilter(c)}
-                    className={clsx(
-                      "px-3 py-1.5 rounded-full text-[13px] font-medium transition-colors cursor-pointer",
-                      active
-                        ? "bg-[#EDF7F3] text-[#144A3C]"
-                        : "text-[#556070] hover:bg-[#F6F7F9]"
-                    )}
-                  >
-                    {c === "all" ? "Todas causas" : ERROR_CAUSE_LABELS[c]}
-                  </button>
-                );
-              }
+      {/* Filters & Cross-Exam Global Scope */}
+      <div className="space-y-3">
+        <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3">
+          <div className="flex flex-wrap items-center gap-2.5">
+            {exams.length > 1 && (
+              <SegmentedControl
+                layoutId="errors-scope-filter"
+                value={scope}
+                onChange={setScope}
+                options={[
+                  { value: "current", label: activeExam.name },
+                  { value: "all", label: "Todos os concursos" },
+                ]}
+              />
             )}
+
+            <SegmentedControl
+              layoutId="errors-status-filter"
+              value={statusFilter}
+              onChange={setStatusFilter}
+              options={[
+                { value: "open", label: "Em aberto" },
+                { value: "resolved", label: "Dominados" },
+                { value: "all", label: "Todos" },
+              ]}
+            />
+          </div>
+
+          <div className="flex items-center gap-2 w-full lg:w-auto">
+            {exams.length === 1 && (
+              <button
+                type="button"
+                onClick={() =>
+                  setScope((prev) => (prev === "all" ? "current" : "all"))
+                }
+                className={clsx(
+                  "inline-flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-semibold border transition-colors cursor-pointer shrink-0",
+                  scope === "all"
+                    ? "bg-[#EDF7F3] border-[#C5E2D7] text-[#144A3C]"
+                    : "bg-white border-[#E2E6EE] text-[#556070] hover:bg-[#F6F7F9]"
+                )}
+                title="Exibir erros de todos os seus concursos juntos"
+              >
+                <Globe className="w-3.5 h-3.5" />
+                Acervo global
+              </button>
+            )}
+
+            <div className="relative flex-1 lg:w-72">
+              <Search className="w-4 h-4 text-[#8C95A6] absolute left-3.5 top-1/2 -translate-y-1/2" />
+              <input
+                type="text"
+                value={search}
+                onChange={(e) => setSearch(e.target.value)}
+                placeholder="Buscar erro, regra ou disciplina..."
+                className="w-full pl-9 pr-3.5 py-2 text-[14px] bg-[#F6F7F9] rounded-xl focus:outline-none focus:bg-white focus:ring-1 focus:ring-[#164E3F]"
+              />
+            </div>
           </div>
         </div>
 
-        <div className="relative w-full lg:w-72">
-          <Search className="w-4 h-4 text-[#8C95A6] absolute left-3.5 top-1/2 -translate-y-1/2" />
-          <input
-            type="text"
-            value={search}
-            onChange={(e) => setSearch(e.target.value)}
-            placeholder="Buscar erro ou regra..."
-            className="w-full pl-9 pr-3.5 py-2 text-[14px] bg-[#F6F7F9] rounded-xl focus:outline-none focus:bg-white focus:ring-1 focus:ring-[#164E3F]"
-          />
+        <div className="flex flex-wrap items-center gap-1">
+          {(
+            [
+              "all",
+              "pegadinha_banca",
+              "lacuna_teorica",
+              "esquecimento",
+              "falta_atencao",
+            ] as const
+          ).map((c) => {
+            const active = causeFilter === c;
+            return (
+              <button
+                key={c}
+                type="button"
+                onClick={() => setCauseFilter(c)}
+                className={clsx(
+                  "px-3 py-1.5 rounded-full text-[13px] font-medium transition-colors cursor-pointer",
+                  active
+                    ? "bg-[#EDF7F3] text-[#144A3C]"
+                    : "text-[#556070] hover:bg-[#F6F7F9]"
+                )}
+              >
+                {c === "all" ? "Todas causas" : ERROR_CAUSE_LABELS[c]}
+              </button>
+            );
+          })}
         </div>
       </div>
 
       {/* Active Recall Error Cards */}
-      {errorNotes.length === 0 ? (
+      {loadingGlobal ? (
+        <div className="space-y-3 animate-pulse">
+          <div className="h-32 rounded-2xl bg-[#F6F7F9]" />
+          <div className="h-32 rounded-2xl bg-[#F6F7F9]" />
+        </div>
+      ) : sourceNotes.length === 0 ? (
         <div className="p-9 rounded-2xl bg-[#F6F7F9] border border-[#ECEEF2] text-center space-y-3">
           <div className="text-[16px] font-bold text-[#2B3445]">
             Seu caderno de erros está vazio
           </div>
           <p className="text-[14px] text-[#5E687B] max-w-md mx-auto">
-            Errou uma questão? Anote em 10 segundos o que caiu e a regra correta — cada erro fica ligado ao assunto e aparece pronto nas suas revisões.
+            Errou uma questão? Anote em 10 segundos o que caiu e a regra correta — cada erro fica salvo na nuvem e pronto para exportar ou levar para outras provas.
           </p>
           <div className="pt-1">
             <TactileButton
@@ -198,22 +474,22 @@ export function ErrorsView() {
               onClick={() => openErrorModal()}
             >
               <Plus className="w-4 h-4" />
-              Anotar primeiro erro
+              Registrar primeiro erro
             </TactileButton>
           </div>
         </div>
       ) : filtered.length === 0 ? (
-        <div className="p-8 rounded-2xl bg-[#F6F7F9] text-center space-y-3">
-          <div className="text-[15px] font-semibold text-[#2B3445]">
-            Nenhum erro encontrado com esses filtros
-          </div>
+        <div className="p-8 rounded-2xl bg-[#F6F7F9] text-center space-y-2.5">
+          <p className="text-[14.5px] text-[#5E687B]">
+            Nenhum erro encontrado com os filtros selecionados.
+          </p>
           <TactileButton
             variant="secondary"
             size="sm"
             onClick={() => {
-              setSearch("");
-              setCauseFilter("all");
               setStatusFilter("all");
+              setCauseFilter("all");
+              setSearch("");
             }}
           >
             Limpar filtros
@@ -222,7 +498,7 @@ export function ErrorsView() {
       ) : (
         <div className="space-y-3">
           {filtered.map((note) => {
-            const topic = topicMap.get(note.topicId);
+            const isFromCurrentExam = note.examId === activeExam.id;
             const isRevealed = Boolean(revealed[note.id]) || note.resolved;
             return (
               <motion.div
@@ -234,19 +510,33 @@ export function ErrorsView() {
                 {/* Top Metadata */}
                 <div className="flex flex-wrap items-center justify-between gap-2 text-[13px]">
                   <div className="flex flex-wrap items-center gap-2">
-                    {topic && (
+                    {scope === "all" && (
+                      <span className="px-2 py-0.5 rounded-md bg-[#164E3F] text-white text-[11px] font-semibold">
+                        {note.examName}
+                      </span>
+                    )}
+                    {isFromCurrentExam ? (
                       <button
                         type="button"
-                        onClick={() => openTopicDrawer(topic.id)}
+                        onClick={() => openTopicDrawer(note.topicId)}
                         className="inline-flex items-center gap-2 hover:underline cursor-pointer"
                       >
                         <span className="font-mono font-semibold text-[#144A3C]">
-                          {topic.code}
+                          {note.topicCode}
                         </span>
                         <span className="font-semibold text-[#4B5563]">
-                          {topic.title}
+                          {note.topicTitle}
                         </span>
                       </button>
+                    ) : (
+                      <span className="inline-flex items-center gap-2">
+                        <span className="font-mono font-semibold text-[#144A3C]">
+                          {note.topicCode}
+                        </span>
+                        <span className="font-semibold text-[#4B5563]">
+                          {note.topicTitle}
+                        </span>
+                      </span>
                     )}
                     <span className="px-2.5 py-0.5 rounded-full bg-[#F6F7F9] text-[#5E687B] text-xs font-medium">
                       {ERROR_CAUSE_LABELS[note.cause]}
@@ -375,10 +665,7 @@ export function ErrorsView() {
                       <TactileButton
                         variant="danger"
                         size="xs"
-                        onClick={() => {
-                          removeErrorNote(note.id);
-                          setConfirmDeleteId(null);
-                        }}
+                        onClick={() => handleDelete(note.id)}
                       >
                         Sim
                       </TactileButton>

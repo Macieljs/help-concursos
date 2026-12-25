@@ -49,6 +49,14 @@ export interface ErrorNote {
   createdAt: string;
 }
 
+export interface ErrorNoteWithContext extends ErrorNote {
+  examName: string;
+  examBoard: string;
+  topicCode: string;
+  topicTitle: string;
+  topicDiscipline: string;
+}
+
 export interface CreateErrorNoteInput {
   examId?: string;
   topicId: string;
