@@ -155,8 +155,8 @@ export function TopicDrawer() {
       {topic && (
         <>
           {/* Wide 2-Column Horizontal Workspace */}
-          <div className="flex-1 overflow-y-auto p-7">
-              <div className="grid grid-cols-1 lg:grid-cols-12 gap-7">
+          <div className="flex-1 min-h-0 overflow-y-auto p-4 sm:p-7">
+              <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 sm:gap-7">
                 {/* Left Column: Actions, Metrics, Review Progression & Error Notebook */}
                 <div className="lg:col-span-6 space-y-5">
                   {/* Primary Actions */}
@@ -227,7 +227,7 @@ export function TopicDrawer() {
                     )}
 
                   {/* Clean Metrics Row */}
-                  <div className="grid grid-cols-3 gap-3 p-4 rounded-2xl bg-[#F6F7F9] border border-[#ECEEF2]">
+                  <div className="grid grid-cols-3 gap-2 sm:gap-3 p-3 sm:p-4 rounded-2xl bg-[#F6F7F9] border border-[#ECEEF2]">
                     <div>
                       <div className="text-[11.5px] text-[#6E7789]">Horas</div>
                       <div className="text-[15px] font-bold tabular-nums text-[#2B3445] mt-0.5">
@@ -381,8 +381,8 @@ export function TopicDrawer() {
 
                 {/* Right Column: Topic Metadata & Session History */}
                 <div className="lg:col-span-6 space-y-5">
-                  <div className="p-5 rounded-2xl bg-[#F8F9FB] border border-[#E6E9EF] space-y-4">
-                    <div className="grid grid-cols-2 gap-3.5">
+                  <div className="p-4 sm:p-5 rounded-2xl bg-[#F8F9FB] border border-[#E6E9EF] space-y-4">
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
                       <div>
                         <label className="text-[12.5px] font-semibold text-[#2B3445]">
                           Status
@@ -509,8 +509,8 @@ export function TopicDrawer() {
             </div>
 
             {/* Footer Bar — matches LogStudyModal */}
-            <div className="px-7 py-4 border-t border-[#ECEEF2] bg-[#FAFBFD] flex flex-wrap items-center justify-between gap-3">
-              <div>
+            <div className="px-4 sm:px-7 py-3.5 sm:py-4 pb-[max(0.875rem,env(safe-area-inset-bottom))] border-t border-[#ECEEF2] bg-[#FAFBFD] flex flex-col-reverse sm:flex-row sm:items-center justify-between gap-3 shrink-0">
+              <div className="flex justify-center sm:justify-start">
                 {confirmDelete ? (
                   <div className="flex items-center gap-2">
                     <span className="text-xs font-semibold text-[#9F3D52]">
@@ -544,12 +544,13 @@ export function TopicDrawer() {
                 )}
               </div>
 
-              <div className="flex items-center gap-2.5">
+              <div className="flex items-center gap-2 sm:gap-2.5">
                 <TactileButton
                   type="button"
                   variant="secondary"
                   size="md"
                   onClick={closeTopicDrawer}
+                  className="flex-1 sm:flex-none"
                 >
                   Fechar
                 </TactileButton>
@@ -559,6 +560,7 @@ export function TopicDrawer() {
                   size="md"
                   onClick={handleSaveMeta}
                   disabled={saving}
+                  className="flex-1 sm:flex-none"
                 >
                   {saving ? "Salvando..." : "Salvar alterações"}
                 </TactileButton>

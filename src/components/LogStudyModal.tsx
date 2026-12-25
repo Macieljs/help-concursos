@@ -166,12 +166,12 @@ export function LogStudyModal() {
     >
       <form
         onSubmit={handleSubmit}
-        className="flex-1 overflow-y-auto flex flex-col"
+        className="flex-1 min-h-0 overflow-hidden flex flex-col"
       >
               {/* Wide 2-Column Horizontal Workspace */}
-              <div className="p-8 grid grid-cols-1 lg:grid-cols-12 gap-8 flex-1 min-h-0 overflow-y-auto">
+              <div className="p-4 sm:p-7 lg:p-8 grid grid-cols-1 lg:grid-cols-12 gap-5 sm:gap-7 lg:gap-8 flex-1 min-h-0 overflow-y-auto">
                 {/* Left Column: Assunto, Tipo, Data & Tempo */}
-                <div className="lg:col-span-6 space-y-5">
+                <div className="lg:col-span-6 space-y-4 sm:space-y-5">
                   <div className="space-y-1.5">
                     <label className="text-[13.5px] font-semibold text-[#2B3445]">
                       Assunto
@@ -187,7 +187,7 @@ export function LogStudyModal() {
                     <label className="text-[13.5px] font-semibold text-[#2B3445]">
                       Tipo de estudo
                     </label>
-                    <div className="grid grid-cols-4 gap-2">
+                    <div className="grid grid-cols-2 min-[380px]:grid-cols-4 gap-2">
                       {SESSION_TYPES.map((st) => {
                         const active = sessionType === st.value;
                         return (
@@ -286,9 +286,9 @@ export function LogStudyModal() {
                 </div>
 
                 {/* Right Column: Questões, Páginas & Anotações */}
-                <div className="lg:col-span-6 space-y-5 flex flex-col">
-                  <div className="p-5 rounded-2xl bg-[#F6F7F9] border border-[#E5E8EE] space-y-3.5">
-                    <div className="flex items-center justify-between min-h-[26px]">
+                <div className="lg:col-span-6 space-y-4 sm:space-y-5 flex flex-col">
+                  <div className="p-4 sm:p-5 rounded-2xl bg-[#F6F7F9] border border-[#E5E8EE] space-y-3.5">
+                    <div className="flex items-center justify-between gap-2 flex-wrap min-h-[26px]">
                       <span className="text-[14px] font-semibold text-[#2B3445]">
                         Questões e páginas
                       </span>
@@ -306,7 +306,7 @@ export function LogStudyModal() {
                       )}
                     </div>
 
-                    <div className="grid grid-cols-3 gap-3">
+                    <div className="grid grid-cols-3 gap-2 sm:gap-3">
                       <div>
                         <label className="text-xs font-medium text-[#5E687B]">
                           Feitas
@@ -317,7 +317,7 @@ export function LogStudyModal() {
                           placeholder="30"
                           value={questionsDone}
                           onChange={(e) => setQuestionsDone(e.target.value)}
-                          className="mt-1 w-full px-3.5 py-2.5 text-[14.5px] tabular-nums bg-white border border-[#DCE1EA] rounded-xl focus:outline-none focus:border-[#164E3F]"
+                          className="mt-1 w-full px-2.5 sm:px-3.5 py-2.5 text-[14.5px] tabular-nums bg-white border border-[#DCE1EA] rounded-xl focus:outline-none focus:border-[#164E3F]"
                         />
                       </div>
                       <div>
@@ -331,7 +331,7 @@ export function LogStudyModal() {
                           placeholder="24"
                           value={questionsCorrect}
                           onChange={(e) => setQuestionsCorrect(e.target.value)}
-                          className="mt-1 w-full px-3.5 py-2.5 text-[14.5px] tabular-nums bg-white border border-[#DCE1EA] rounded-xl focus:outline-none focus:border-[#164E3F]"
+                          className="mt-1 w-full px-2.5 sm:px-3.5 py-2.5 text-[14.5px] tabular-nums bg-white border border-[#DCE1EA] rounded-xl focus:outline-none focus:border-[#164E3F]"
                         />
                       </div>
                       <div>
@@ -348,7 +348,7 @@ export function LogStudyModal() {
                           }
                           value={pagesRead}
                           onChange={(e) => setPagesRead(e.target.value)}
-                          className="mt-1 w-full px-3.5 py-2.5 text-[14.5px] tabular-nums bg-white border border-[#DCE1EA] rounded-xl focus:outline-none focus:border-[#164E3F]"
+                          className="mt-1 w-full px-2.5 sm:px-3.5 py-2.5 text-[14.5px] tabular-nums bg-white border border-[#DCE1EA] rounded-xl focus:outline-none focus:border-[#164E3F]"
                         />
                       </div>
                     </div>
@@ -389,7 +389,7 @@ export function LogStudyModal() {
               </div>
 
               {formError && (
-                <div className="px-7 pb-3">
+                <div className="px-4 sm:px-7 pb-3 shrink-0">
                   <div
                     role="alert"
                     className="px-4 py-2.5 rounded-xl bg-[#FDF3F5] border border-[#F5D5DC] text-[13px] font-medium text-[#9F3D52] flex items-center gap-2"
@@ -401,8 +401,8 @@ export function LogStudyModal() {
               )}
 
               {/* Footer Bar */}
-              <div className="px-7 py-4 border-t border-[#E2E6EE] bg-[#F6F7F9] flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-                <div className="flex flex-wrap items-center gap-5">
+              <div className="px-4 sm:px-7 py-3.5 sm:py-4 pb-[max(0.875rem,env(safe-area-inset-bottom))] border-t border-[#E2E6EE] bg-[#F6F7F9] flex flex-col sm:flex-row sm:items-center justify-between gap-3 sm:gap-4 shrink-0">
+                <div className="flex flex-wrap items-center gap-x-5 gap-y-1.5">
                   {sessionType !== "revisao" && (
                     <TactileSwitch
                       checked={markTheoryCompleted}
@@ -417,12 +417,13 @@ export function LogStudyModal() {
                   />
                 </div>
 
-                <div className="flex items-center justify-end gap-2.5 shrink-0">
+                <div className="flex items-center justify-end gap-2 sm:gap-2.5 shrink-0">
                   <TactileButton
                     type="button"
                     variant="secondary"
                     size="md"
                     onClick={closeLogModal}
+                    className="flex-1 sm:flex-none"
                   >
                     Cancelar
                   </TactileButton>
@@ -431,6 +432,7 @@ export function LogStudyModal() {
                     variant="primary"
                     size="md"
                     disabled={submitting || !topicId}
+                    className="flex-1 sm:flex-none"
                   >
                     {submitting
                       ? "Salvando..."

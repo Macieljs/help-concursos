@@ -220,7 +220,7 @@ export function SyllabusView() {
 
       {/* Minimal Filter Bar */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-3 border-b border-[#ECEEF2]">
-        <div className="flex flex-wrap items-center gap-1.5">
+        <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar pb-0.5 sm:flex-wrap sm:overflow-visible">
           {chips.map((c) => {
             const active = quickFilter === c.id;
             return (
@@ -229,7 +229,7 @@ export function SyllabusView() {
                 type="button"
                 onClick={() => setQuickFilter(c.id)}
                 className={clsx(
-                  "px-3.5 py-2 rounded-full text-[13.5px] font-medium transition-colors cursor-pointer",
+                  "px-3.5 py-2 rounded-full text-[13px] sm:text-[13.5px] font-medium transition-colors cursor-pointer whitespace-nowrap shrink-0",
                   active
                     ? "bg-[#EDF7F3] text-[#144A3C]"
                     : "text-[#556070] hover:bg-[#F6F7F9] hover:text-[#1F2937]"
@@ -243,7 +243,7 @@ export function SyllabusView() {
             <button
               type="button"
               onClick={() => setShowDiscarded((v) => !v)}
-              className="px-3 py-2 text-[13.5px] text-[#8C95A6] hover:text-[#2B3445] cursor-pointer"
+              className="px-3 py-2 text-[13px] sm:text-[13.5px] text-[#8C95A6] hover:text-[#2B3445] cursor-pointer whitespace-nowrap shrink-0"
             >
               {showDiscarded ? "Ocultar cortadas" : `+ Cortadas (${discardedCount})`}
             </button>
@@ -366,7 +366,7 @@ export function SyllabusView() {
                         <div
                           key={t.id}
                           onClick={() => openTopicDrawer(t.id)}
-                          className="group/row px-5 py-4 rounded-xl bg-[#F6F7F9] border border-transparent hover:bg-white hover:border-[#E5E8EE] surface-interactive cursor-pointer flex items-center justify-between gap-4"
+                          className="group/row px-3.5 sm:px-5 py-3.5 sm:py-4 rounded-xl bg-[#F6F7F9] border border-transparent hover:bg-white hover:border-[#E5E8EE] surface-interactive cursor-pointer flex items-center justify-between gap-3 sm:gap-4"
                         >
                           <div className="min-w-0 space-y-1">
                             <div className="flex items-center gap-2.5">
@@ -382,7 +382,7 @@ export function SyllabusView() {
                               />
                               <span
                                 className={clsx(
-                                  "text-[15.5px] font-semibold truncate",
+                                  "text-[14.5px] sm:text-[15.5px] font-semibold truncate",
                                   t.status === "Descartada"
                                     ? "text-[#8C95A6] line-through"
                                     : "text-[#2B3445]"
@@ -393,14 +393,23 @@ export function SyllabusView() {
                             </div>
 
                             {t.strategyNotes && (
-                              <p className="text-[14px] text-[#5E687B] truncate pl-4.5">
+                              <p className="text-[13px] sm:text-[14px] text-[#5E687B] truncate pl-4.5">
                                 {t.strategyNotes}
                               </p>
                             )}
+
+                            <div className="sm:hidden flex items-center gap-2 pl-4.5 font-mono text-[11.5px] text-[#6E7789] tabular-nums">
+                              <span>{t.code}</span>
+                              <span>·</span>
+                              <span>
+                                {formatHours(t.studiedHours)} /{" "}
+                                {formatHours(t.estimatedHours)}
+                              </span>
+                            </div>
                           </div>
 
                           <div
-                            className="flex items-center gap-3 shrink-0"
+                            className="flex items-center gap-2 sm:gap-3 shrink-0"
                             onClick={(e) => e.stopPropagation()}
                           >
                             {t.questionsDone > 0 && (
@@ -418,8 +427,9 @@ export function SyllabusView() {
                               <button
                                 type="button"
                                 onClick={() => openLogModal({ topicId: t.id })}
+                                aria-label={`Registrar estudo de ${t.title}`}
                                 title="Registrar estudo"
-                                className="w-8 h-8 rounded-lg flex items-center justify-center text-[#8490A0] hover:text-[#144A3C] hover:bg-[#EDF7F3] transition-colors cursor-pointer"
+                                className="w-10 h-10 sm:w-8 sm:h-8 rounded-lg flex items-center justify-center text-[#8490A0] hover:text-[#144A3C] hover:bg-[#EDF7F3] transition-colors cursor-pointer"
                               >
                                 <Plus className="w-4 h-4" />
                               </button>

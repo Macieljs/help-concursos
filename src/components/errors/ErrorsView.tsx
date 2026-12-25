@@ -258,7 +258,7 @@ export function ErrorsView() {
                     animate={{ opacity: 1, y: 0, scale: 1 }}
                     exit={{ opacity: 0, y: -4, scale: 0.98 }}
                     transition={TRANSITION_FAST}
-                    className="absolute right-0 mt-2 z-40 w-64 bg-white rounded-2xl border border-[#DCE2EA] shadow-[0_18px_48px_rgba(15,20,25,0.16)] p-1.5 space-y-0.5"
+                    className="absolute left-0 sm:left-auto sm:right-0 mt-2 z-40 w-64 max-w-[calc(100vw-2rem)] bg-white rounded-2xl border border-[#DCE2EA] shadow-[0_18px_48px_rgba(15,20,25,0.16)] p-1.5 space-y-0.5"
                   >
                     <div className="px-3 py-1.5 text-[11px] font-semibold uppercase tracking-wide text-[#6B7280]">
                       Exportar {exportCount}{" "}
@@ -342,22 +342,28 @@ export function ErrorsView() {
       />
 
       {/* Summary Boxes */}
-      <div className="grid grid-cols-3 gap-4 tabular-nums">
-        <div className="p-4 rounded-2xl bg-white border border-[#E2E6EE] surface-elevated card-hover">
-          <div className="text-[13px] font-medium text-[#556070]">Em aberto</div>
-          <div className="text-[26px] font-extrabold text-[#0F1419] mt-1 leading-none">
+      <div className="grid grid-cols-3 gap-2.5 sm:gap-4 tabular-nums">
+        <div className="p-3 sm:p-4 rounded-2xl bg-white border border-[#E2E6EE] surface-elevated card-hover">
+          <div className="text-[11.5px] sm:text-[13px] font-medium text-[#556070] leading-tight">
+            Em aberto
+          </div>
+          <div className="text-[22px] sm:text-[26px] font-extrabold text-[#0F1419] mt-1 leading-none">
             {stats.openCount}
           </div>
         </div>
-        <div className="p-4 rounded-2xl bg-white border border-[#E2E6EE] surface-elevated card-hover">
-          <div className="text-[13px] font-medium text-[#556070]">Dominados</div>
-          <div className="text-[26px] font-extrabold text-[#164E3F] mt-1 leading-none">
+        <div className="p-3 sm:p-4 rounded-2xl bg-white border border-[#E2E6EE] surface-elevated card-hover">
+          <div className="text-[11.5px] sm:text-[13px] font-medium text-[#556070] leading-tight">
+            Dominados
+          </div>
+          <div className="text-[22px] sm:text-[26px] font-extrabold text-[#164E3F] mt-1 leading-none">
             {stats.resolvedCount}
           </div>
         </div>
-        <div className="p-4 rounded-2xl bg-white border border-[#E2E6EE] surface-elevated card-hover">
-          <div className="text-[13px] font-medium text-[#556070]">Revisões ativas</div>
-          <div className="text-[26px] font-extrabold text-[#0F1419] mt-1 leading-none">
+        <div className="p-3 sm:p-4 rounded-2xl bg-white border border-[#E2E6EE] surface-elevated card-hover">
+          <div className="text-[11.5px] sm:text-[13px] font-medium text-[#556070] leading-tight">
+            Revisões
+          </div>
+          <div className="text-[22px] sm:text-[26px] font-extrabold text-[#0F1419] mt-1 leading-none">
             {stats.totalReviews}
           </div>
         </div>
@@ -424,7 +430,7 @@ export function ErrorsView() {
           </div>
         </div>
 
-        <div className="flex flex-wrap items-center gap-1">
+        <div className="flex items-center gap-1 overflow-x-auto no-scrollbar pb-0.5 sm:flex-wrap sm:overflow-visible">
           {(
             [
               "all",
@@ -441,7 +447,7 @@ export function ErrorsView() {
                 type="button"
                 onClick={() => setCauseFilter(c)}
                 className={clsx(
-                  "px-3 py-1.5 rounded-full text-[13px] font-medium transition-colors cursor-pointer",
+                  "px-3 py-1.5 rounded-full text-[13px] font-medium transition-colors cursor-pointer whitespace-nowrap shrink-0",
                   active
                     ? "bg-[#EDF7F3] text-[#144A3C]"
                     : "text-[#556070] hover:bg-[#F6F7F9]"
@@ -506,7 +512,7 @@ export function ErrorsView() {
                 key={note.id}
                 layout
                 transition={TRANSITION_FAST}
-                className="p-5 rounded-2xl bg-white border border-[#E5E8EE] surface-elevated card-hover space-y-3.5"
+                className="p-4 sm:p-5 rounded-2xl bg-white border border-[#E5E8EE] surface-elevated card-hover space-y-3.5"
               >
                 {/* Top Metadata */}
                 <div className="flex flex-wrap items-center justify-between gap-2 text-[13px]">
@@ -718,7 +724,7 @@ export function ErrorsView() {
               type="button"
               onClick={() => setLightboxImage(null)}
               aria-label="Fechar imagem"
-              className="fixed top-5 right-5 p-2.5 rounded-xl bg-white/15 hover:bg-white/25 text-white cursor-pointer"
+              className="fixed top-[max(1.25rem,env(safe-area-inset-top))] right-4 sm:right-5 w-11 h-11 rounded-xl bg-white/15 hover:bg-white/25 text-white flex items-center justify-center cursor-pointer"
             >
               <X className="w-5 h-5" />
             </button>
@@ -730,7 +736,7 @@ export function ErrorsView() {
               src={lightboxImage}
               alt="Print ampliado da questão"
               onClick={(e) => e.stopPropagation()}
-              className="max-w-full max-h-[88vh] rounded-2xl shadow-2xl bg-white p-2 cursor-default"
+              className="max-w-full max-h-[85dvh] rounded-2xl shadow-2xl bg-white p-2 cursor-default"
             />
           </div>
         )}

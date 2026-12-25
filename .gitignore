@@ -20,6 +20,12 @@
 /.agents/
 skills-lock.json
 
+# playwright
+/test-results/
+/playwright-report/
+/blob-report/
+/playwright/.cache/
+
 # logs, OS & typescript misc
 *.log
 npm-debug.log*

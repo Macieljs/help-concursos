@@ -139,11 +139,15 @@ export function CalendarView() {
 
   function shiftPeriod(dir: -1 | 1) {
     if (mode === "week") {
-      setAnchorDate(addDays(anchorDate, dir * 7));
+      const nextAnchor = addDays(anchorDate, dir * 7);
+      setAnchorDate(nextAnchor);
+      setSelectedDay(nextAnchor);
     } else {
       const d = parseDateKey(anchorDate);
       d.setMonth(d.getMonth() + dir);
-      setAnchorDate(toDateKey(d));
+      const nextAnchor = toDateKey(d);
+      setAnchorDate(nextAnchor);
+      setSelectedDay(nextAnchor);
     }
   }
 
@@ -153,6 +157,15 @@ export function CalendarView() {
     (a, s) => a + s.durationMinutes,
     0
   );
+  const selectedDayIndex = weekDays.indexOf(selectedDay);
+  const selectedDayProjectedTopic =
+    selectedDay > todayKey &&
+    remainingGoalHours > 0 &&
+    cycleQueue.length > 0
+      ? cycleQueue[
+          (selectedDayIndex >= 0 ? selectedDayIndex : 0) % cycleQueue.length
+        ]
+      : null;
 
   return (
     <PageTransition className="space-y-7">
@@ -190,13 +203,13 @@ export function CalendarView() {
       />
 
       {/* Period Navigation */}
-      <div className="flex items-center gap-3">
+      <div className="flex flex-wrap items-center justify-between sm:justify-start gap-2.5 sm:gap-3">
         <div className="inline-flex items-center rounded-xl bg-[#F6F7F9] p-1">
           <button
             type="button"
             onClick={() => shiftPeriod(-1)}
             aria-label="Anterior"
-            className="p-2 rounded-lg text-[#5E687B] hover:bg-white cursor-pointer"
+            className="w-9 h-9 flex items-center justify-center rounded-lg text-[#5E687B] hover:bg-white cursor-pointer"
           >
             <ChevronLeft className="w-4 h-4" />
           </button>
@@ -206,7 +219,7 @@ export function CalendarView() {
               setAnchorDate(todayKey);
               setSelectedDay(todayKey);
             }}
-            className="px-3 py-1 text-[13.5px] font-medium text-[#2B3445] hover:bg-white rounded-lg cursor-pointer"
+            className="px-3 h-9 text-[13.5px] font-medium text-[#2B3445] hover:bg-white rounded-lg cursor-pointer"
           >
             Hoje
           </button>
@@ -214,16 +227,204 @@ export function CalendarView() {
             type="button"
             onClick={() => shiftPeriod(1)}
             aria-label="Próximo"
-            className="p-2 rounded-lg text-[#5E687B] hover:bg-white cursor-pointer"
+            className="w-9 h-9 flex items-center justify-center rounded-lg text-[#5E687B] hover:bg-white cursor-pointer"
           >
             <ChevronRight className="w-4 h-4" />
           </button>
         </div>
-        <h2 className="text-[17px] font-bold text-[#2B3445]">{headerTitle}</h2>
+        <h2 className="text-[15.5px] sm:text-[17px] font-bold text-[#2B3445]">
+          {headerTitle}
+        </h2>
       </div>
 
       {mode === "week" ? (
-        <div className="grid grid-cols-1 md:grid-cols-7 gap-2.5">
+        <>
+          {/* Mobile Weekly Strip + Focused Day Panel (< md) */}
+          <div className="md:hidden space-y-4">
+            <div className="grid grid-cols-7 gap-1 p-1.5 rounded-2xl bg-[#F6F7F9] border border-[#ECEEF2]">
+              {weekDays.map((dateKey, idx) => {
+                const d = parseDateKey(dateKey);
+                const isToday = dateKey === todayKey;
+                const isSelected = dateKey === selectedDay;
+                const hasSessions = (sessionsByDay.get(dateKey)?.length ?? 0) > 0;
+                const hasReviews = (reviewsByDay.get(dateKey)?.length ?? 0) > 0;
+
+                return (
+                  <button
+                    key={dateKey}
+                    type="button"
+                    onClick={() => setSelectedDay(dateKey)}
+                    aria-pressed={isSelected}
+                    className={clsx(
+                      "min-h-[60px] py-2 px-1 rounded-xl flex flex-col items-center justify-between transition-colors cursor-pointer",
+                      isSelected
+                        ? "bg-[#164E3F] text-white shadow-[0_2px_8px_rgba(22,78,63,0.22)]"
+                        : isToday
+                        ? "bg-[#EDF7F3] text-[#144A3C] border border-[#B4D9CC]"
+                        : "bg-transparent text-[#2B3445] active:bg-white"
+                    )}
+                  >
+                    <span
+                      className={clsx(
+                        "text-[10.5px] font-medium",
+                        isSelected ? "text-[#C8E4DA]" : "text-[#6E7789]"
+                      )}
+                    >
+                      {WEEKDAY_NAMES[idx]}
+                    </span>
+                    <span className="text-[14px] font-bold tabular-nums leading-none">
+                      {d.getDate()}
+                    </span>
+                    <span className="flex items-center gap-0.5 h-1.5">
+                      {hasSessions && (
+                        <span
+                          className={clsx(
+                            "w-1.5 h-1.5 rounded-full",
+                            isSelected ? "bg-[#6EE7B7]" : "bg-[#164E3F]"
+                          )}
+                        />
+                      )}
+                      {hasReviews && (
+                        <span
+                          className={clsx(
+                            "w-1.5 h-1.5 rounded-full",
+                            isSelected ? "bg-white" : "bg-[#2A7B65]"
+                          )}
+                        />
+                      )}
+                    </span>
+                  </button>
+                );
+              })}
+            </div>
+
+            <div className="p-4 rounded-2xl bg-white border border-[#E5E8EE] surface-elevated space-y-3.5">
+              <div className="flex items-center justify-between gap-2 pb-2.5 border-b border-[#ECEEF2]">
+                <div>
+                  <h3 className="text-[15px] font-bold text-[#0F1419] flex items-center gap-2">
+                    <span>{formatShortDateBR(selectedDay)}</span>
+                    {selectedDay === todayKey && (
+                      <span className="text-[11px] font-semibold px-2 py-0.5 rounded-full bg-[#EDF7F3] text-[#144A3C]">
+                        Hoje
+                      </span>
+                    )}
+                  </h3>
+                  <p className="text-xs text-[#6E7789] tabular-nums mt-0.5">
+                    {formatMinutes(selectedDayMinutes)} estudados
+                  </p>
+                </div>
+                <TactileButton
+                  variant="soft"
+                  size="sm"
+                  onClick={() => openLogModal({ studyDate: selectedDay })}
+                >
+                  <Plus className="w-3.5 h-3.5" />
+                  Registrar
+                </TactileButton>
+              </div>
+
+              <div className="space-y-2">
+                {selectedDaySessions.map((s) => {
+                  const topic = topicMap.get(s.topicId);
+                  return (
+                    <div
+                      key={s.id}
+                      className="p-3 rounded-xl bg-[#F6F7F9] flex items-start justify-between gap-2.5"
+                    >
+                      <div className="min-w-0 space-y-1">
+                        <div className="flex items-center gap-1.5 flex-wrap text-xs">
+                          <button
+                            type="button"
+                            onClick={() => topic && openTopicDrawer(topic.id)}
+                            className="font-mono font-semibold text-[#144A3C] hover:underline cursor-pointer"
+                          >
+                            {topic?.code ?? "—"}
+                          </button>
+                          <SessionTypeBadge type={s.sessionType} />
+                          <span className="tabular-nums text-[#6E7789]">
+                            {formatMinutes(s.durationMinutes)}
+                          </span>
+                        </div>
+                        <div className="text-[13.5px] font-medium text-[#2B3445] break-words">
+                          {topic?.title}
+                        </div>
+                        {s.questionsDone > 0 && (
+                          <div className="text-[11.5px] font-mono tabular-nums text-[#5E687B]">
+                            {s.questionsCorrect}/{s.questionsDone} (
+                            {getAccuracy(s.questionsDone, s.questionsCorrect)}%)
+                          </div>
+                        )}
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() => removeSession(s.id)}
+                        aria-label="Remover sessão"
+                        title="Remover sessão"
+                        className="w-9 h-9 rounded-lg flex items-center justify-center text-[#8C95A6] hover:text-[#9F3D52] cursor-pointer shrink-0"
+                      >
+                        <Trash2 className="w-4 h-4" />
+                      </button>
+                    </div>
+                  );
+                })}
+
+                {selectedDayReviews.map((t) => (
+                  <div
+                    key={`mrev-${t.id}`}
+                    className="p-3 rounded-xl bg-[#EDF7F3] border border-[#C5E2D7] flex items-center justify-between gap-2.5"
+                  >
+                    <div className="min-w-0 space-y-0.5">
+                      <div className="flex items-center gap-1.5 text-xs">
+                        <span className="inline-flex items-center gap-1 font-mono font-semibold text-[#144A3C]">
+                          <RotateCcw className="w-3 h-3" />
+                          {t.code}
+                        </span>
+                        <ReviewStageBadge stage={t.reviewStage} />
+                      </div>
+                      <div className="text-[13.5px] font-medium text-[#2B3445] truncate">
+                        {t.title}
+                      </div>
+                    </div>
+                    <TactileButton
+                      variant="primary"
+                      size="xs"
+                      onClick={() =>
+                        openLogModal({
+                          topicId: t.id,
+                          studyDate: selectedDay,
+                          sessionType: "revisao",
+                        })
+                      }
+                    >
+                      Revisar
+                    </TactileButton>
+                  </div>
+                ))}
+
+                {selectedDaySessions.length === 0 &&
+                  selectedDayReviews.length === 0 && (
+                    selectedDayProjectedTopic ? (
+                      <div className="p-3 rounded-xl border border-dashed border-[#DCE2EA] space-y-1">
+                        <div className="text-xs font-medium text-[#6E7789]">
+                          Sugestão do ciclo (~{formatHours(dynamicDailySuggestionHours)})
+                        </div>
+                        <div className="text-[13.5px] font-semibold text-[#2B3445]">
+                          {selectedDayProjectedTopic.code} —{" "}
+                          {selectedDayProjectedTopic.title}
+                        </div>
+                      </div>
+                    ) : (
+                      <p className="text-[13px] text-[#8C95A6] py-2">
+                        Nenhum estudo ou revisão registrada neste dia.
+                      </p>
+                    )
+                  )}
+              </div>
+            </div>
+          </div>
+
+          {/* Desktop 7-Column Weekly Grid (md+) */}
+          <div className="hidden md:grid md:grid-cols-7 gap-2.5">
           {weekDays.map((dateKey, idx) => {
             const d = parseDateKey(dateKey);
             const isToday = dateKey === todayKey;
@@ -355,15 +556,16 @@ export function CalendarView() {
               </div>
             );
           })}
-        </div>
+          </div>
+        </>
       ) : (
-        <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
-          <div className="lg:col-span-8 p-4 rounded-2xl border border-[#ECEEF2] bg-white">
-            <div className="grid grid-cols-7 mb-2">
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 sm:gap-6">
+          <div className="lg:col-span-8 p-2.5 sm:p-4 rounded-2xl border border-[#ECEEF2] bg-white">
+            <div className="grid grid-cols-7 mb-1.5 sm:mb-2">
               {WEEKDAY_NAMES.map((name) => (
                 <div
                   key={name}
-                  className="text-center text-xs font-medium text-[#8C95A6] py-1"
+                  className="text-center text-[11px] sm:text-xs font-medium text-[#8C95A6] py-1"
                 >
                   {name}
                 </div>
@@ -387,7 +589,7 @@ export function CalendarView() {
                     type="button"
                     onClick={() => setSelectedDay(cell.dateKey)}
                     className={clsx(
-                      "min-h-[72px] p-1.5 rounded-xl border text-left flex flex-col justify-between transition-colors cursor-pointer",
+                      "min-h-[50px] sm:min-h-[72px] p-1 sm:p-1.5 rounded-xl border text-left flex flex-col justify-between transition-colors cursor-pointer",
                       !cell.inCurrentMonth && "opacity-35",
                       isSelected
                         ? "border-[#164E3F] bg-[#EDF7F3]/60"
@@ -397,7 +599,7 @@ export function CalendarView() {
                     <div className="flex items-center justify-between w-full">
                       <span
                         className={clsx(
-                          "text-xs font-semibold tabular-nums w-5 h-5 rounded-full flex items-center justify-center",
+                          "text-[11.5px] sm:text-xs font-semibold tabular-nums w-5 h-5 rounded-full flex items-center justify-center",
                           isToday
                             ? "bg-[#164E3F] text-white"
                             : "text-[#1F2937]"
@@ -406,13 +608,24 @@ export function CalendarView() {
                         {cell.dayNumber}
                       </span>
                       {mins > 0 && (
-                        <span className="text-[10px] font-semibold tabular-nums text-[#144A3C]">
+                        <span className="hidden sm:inline text-[10px] font-semibold tabular-nums text-[#144A3C]">
                           {formatHours(mins / 60)}
                         </span>
                       )}
                     </div>
 
-                    <div className="space-y-0.5 w-full mt-1">
+                    {/* Compact indicators on mobile (< sm) */}
+                    <div className="sm:hidden flex items-center gap-1 mt-1 pl-0.5">
+                      {daySessions.length > 0 && (
+                        <span className="w-1.5 h-1.5 rounded-full bg-[#164E3F]" />
+                      )}
+                      {dayReviews.length > 0 && (
+                        <span className="w-1.5 h-1.5 rounded-full bg-[#2A7B65]" />
+                      )}
+                    </div>
+
+                    {/* Full chips on sm+ */}
+                    <div className="hidden sm:block space-y-0.5 w-full mt-1">
                       {daySessions.slice(0, 1).map((s) => (
                         <div
                           key={s.id}

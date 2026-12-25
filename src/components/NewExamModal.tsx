@@ -131,9 +131,9 @@ export function NewExamModal() {
     >
       <form
         onSubmit={handleSubmit}
-        className="flex-1 overflow-y-auto flex flex-col"
+        className="flex-1 min-h-0 overflow-hidden flex flex-col"
       >
-              <div className="p-7 grid grid-cols-1 lg:grid-cols-12 gap-7">
+              <div className="p-4 sm:p-7 grid grid-cols-1 lg:grid-cols-12 gap-5 sm:gap-7 flex-1 min-h-0 overflow-y-auto">
                 {/* Left: Exam Metadata */}
                 <div className="lg:col-span-6 space-y-4">
                   <div className="space-y-1.5">
@@ -241,7 +241,7 @@ export function NewExamModal() {
               </div>
 
               {formError && (
-                <div className="px-7 pb-3">
+                <div className="px-4 sm:px-7 pb-3 shrink-0">
                   <div
                     role="alert"
                     className="px-4 py-2.5 rounded-xl bg-[#FDF3F5] border border-[#F5D5DC] text-[13px] font-medium text-[#9F3D52] flex items-center gap-2"
@@ -252,12 +252,13 @@ export function NewExamModal() {
                 </div>
               )}
 
-              <div className="px-7 py-4 border-t border-[#E2E6EE] bg-[#F6F7F9] flex items-center justify-end gap-2.5">
+              <div className="px-4 sm:px-7 py-3.5 sm:py-4 pb-[max(0.875rem,env(safe-area-inset-bottom))] border-t border-[#E2E6EE] bg-[#F6F7F9] flex items-center justify-end gap-2 sm:gap-2.5 shrink-0">
                 <TactileButton
                   type="button"
                   variant="secondary"
                   size="md"
                   onClick={closeExamModal}
+                  className="flex-1 sm:flex-none"
                 >
                   Cancelar
                 </TactileButton>
@@ -266,6 +267,7 @@ export function NewExamModal() {
                   variant="primary"
                   size="md"
                   disabled={saving}
+                  className="flex-1 sm:flex-none"
                 >
                   {saving
                     ? isEditing

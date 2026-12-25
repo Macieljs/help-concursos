@@ -216,7 +216,7 @@ export function CycleView() {
       {spotlightBlock ? (
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-stretch">
           {/* Cycle Wheel Panel */}
-          <div className="lg:col-span-5 p-6 rounded-2xl bg-white border border-[#E5E8EE] surface-elevated card-hover flex flex-col justify-center">
+          <div className="lg:col-span-5 p-4 sm:p-6 rounded-2xl bg-white border border-[#E5E8EE] surface-elevated card-hover flex flex-col justify-center">
             <CycleWheel
               roundNumber={cycle.roundNumber}
               completedCount={cycle.completedCount}
@@ -235,7 +235,7 @@ export function CycleView() {
                 animate={{ opacity: 1, y: 0 }}
                 exit={{ opacity: 0, y: -6 }}
                 transition={{ duration: 0.22, ease: EASE_CALM }}
-                className="w-full p-7 rounded-2xl bg-[#164E3F] border border-[#0F3D31] shadow-[0_14px_34px_rgba(22,78,63,0.18)] flex flex-col justify-between gap-5 text-white"
+                className="w-full p-5 sm:p-7 rounded-2xl bg-[#164E3F] border border-[#0F3D31] shadow-[0_14px_34px_rgba(22,78,63,0.18)] flex flex-col justify-between gap-4 sm:gap-5 text-white"
               >
                 <div className="space-y-4">
                   <div className="flex flex-wrap items-center justify-between gap-2 text-[13px]">
@@ -261,17 +261,17 @@ export function CycleView() {
                     <button
                       type="button"
                       onClick={() => openTopicDrawer(spotlightBlock.topic.id)}
-                      className="text-left text-[22px] font-extrabold tracking-[-0.025em] text-white hover:text-[#D5EFE5] transition-colors cursor-pointer leading-snug"
+                      className="text-left text-[19px] sm:text-[22px] font-extrabold tracking-[-0.025em] text-white hover:text-[#D5EFE5] transition-colors cursor-pointer leading-snug break-words"
                     >
                       {spotlightBlock.topic.title}
                     </button>
                     {spotlightBlock.topic.strategyNotes && (
-                      <p className="text-[14.5px] text-[#C8E4DA] max-w-[65ch] leading-relaxed pt-0.5">
+                      <p className="text-[14px] sm:text-[14.5px] text-[#C8E4DA] max-w-[65ch] leading-relaxed pt-0.5">
                         {spotlightBlock.topic.strategyNotes}
                       </p>
                     )}
                     {spotlightBlock.topic.progressBookmark && (
-                      <div className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-white/12 border border-white/15 text-xs font-medium text-[#E4F4EE] mt-1">
+                      <div className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-white/12 border border-white/15 text-xs font-medium text-[#E4F4EE] mt-1 max-w-full">
                         <Bookmark className="w-3.5 h-3.5 text-[#6EE7B7] shrink-0" />
                         <span className="truncate">
                           Onde parei:{" "}
@@ -316,16 +316,17 @@ export function CycleView() {
                   </div>
                 </div>
 
-                <div className="flex flex-wrap items-center gap-2.5 pt-3 border-t border-white/15">
+                <div className="flex flex-wrap items-center gap-2 sm:gap-2.5 pt-3 border-t border-white/15">
                   <TactileButton
                     variant="onDark"
                     size="md"
                     onClick={() =>
                       openLogModal({ topicId: spotlightBlock.topic.id })
                     }
+                    className="whitespace-nowrap"
                   >
-                    <Plus className="w-4 h-4" />
-                    Registrar bloco ({formatMinutes(settings.defaultBlockMinutes)})
+                    <Plus className="w-4 h-4 shrink-0" />
+                    Registrar ({formatMinutes(settings.defaultBlockMinutes)})
                   </TactileButton>
                   {!spotlightBlock.completedInRound && (
                     <TactileButton
@@ -334,13 +335,13 @@ export function CycleView() {
                       onClick={() => handleSkip(spotlightBlock)}
                     >
                       <SkipForward className="w-4 h-4" />
-                      Pular bloco
+                      Pular
                     </TactileButton>
                   )}
                   <button
                     type="button"
                     onClick={() => openTopicDrawer(spotlightBlock.topic.id)}
-                    className="ml-auto text-[13.5px] font-semibold text-[#C8E4DA] hover:text-white transition-colors cursor-pointer"
+                    className="ml-auto py-1.5 text-[13.5px] font-semibold text-[#C8E4DA] hover:text-white transition-colors cursor-pointer"
                   >
                     Detalhes →
                   </button>
@@ -374,7 +375,7 @@ export function CycleView() {
                 transition={{ duration: 0.24, ease: EASE_CALM }}
                 onClick={() => setFocusedDiscipline(block.discipline)}
                 className={clsx(
-                  "px-5 py-4 rounded-xl border transition-all cursor-pointer flex items-center justify-between gap-4 surface-interactive",
+                  "px-3.5 sm:px-5 py-3.5 sm:py-4 rounded-xl border transition-all cursor-pointer flex flex-col sm:flex-row sm:items-center justify-between gap-3 sm:gap-4 surface-interactive",
                   isSelected
                     ? "bg-[#EDF7F3]/75 border-[#C5E2D7]"
                     : block.completedInRound
@@ -382,7 +383,7 @@ export function CycleView() {
                     : "bg-[#F6F7F9] border-transparent hover:bg-white hover:border-[#B8DCD0]"
                 )}
               >
-                <div className="flex items-center gap-4 min-w-0">
+                <div className="flex items-center gap-3 sm:gap-4 min-w-0">
                   <div
                     className={clsx(
                       "w-8 h-8 rounded-full flex items-center justify-center text-[13px] font-bold tabular-nums shrink-0",
@@ -411,10 +412,10 @@ export function CycleView() {
                         </span>
                       )}
                     </div>
-                    <div className="text-[15.5px] font-bold tracking-[-0.015em] text-[#0F1419] truncate">
+                    <div className="text-[15px] sm:text-[15.5px] font-bold tracking-[-0.015em] text-[#0F1419] truncate">
                       {block.topic.title}
                     </div>
-                    <div className="font-mono text-[12.5px] text-[#4B5563] truncate flex items-center gap-2.5">
+                    <div className="font-mono text-[12px] sm:text-[12.5px] text-[#4B5563] truncate flex items-center gap-2.5">
                       <span>{block.topic.code}</span>
                       <span className="tabular-nums text-[#6B7280]">
                         {formatHours(block.topic.studiedHours)} /{" "}
@@ -425,7 +426,7 @@ export function CycleView() {
                 </div>
 
                 <div
-                  className="flex items-center gap-2 shrink-0"
+                  className="flex items-center justify-end gap-2 shrink-0 pl-11 sm:pl-0"
                   onClick={(e) => e.stopPropagation()}
                 >
                   {block.topic.questionsDone > 0 && (
@@ -439,8 +440,9 @@ export function CycleView() {
                     <button
                       type="button"
                       onClick={() => handlePromote(block)}
+                      aria-label="Priorizar este bloco agora"
                       title="Priorizar este bloco agora"
-                      className="p-2 rounded-lg text-[#8C95A6] hover:text-[#2B3445] hover:bg-white cursor-pointer"
+                      className="w-9 h-9 rounded-lg flex items-center justify-center text-[#8C95A6] hover:text-[#2B3445] hover:bg-white cursor-pointer"
                     >
                       <ArrowUpToLine className="w-4 h-4" />
                     </button>

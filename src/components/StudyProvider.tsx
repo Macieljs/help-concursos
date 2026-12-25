@@ -839,7 +839,7 @@ export function StudyProvider({ children }: { children: React.ReactNode }) {
       {/* Accessible floating toast stack */}
       <div
         aria-live="polite"
-        className="fixed bottom-20 md:bottom-6 right-5 z-50 flex flex-col gap-2 max-w-sm w-[calc(100vw-2.5rem)] pointer-events-none"
+        className="fixed bottom-[calc(4.75rem+env(safe-area-inset-bottom))] md:bottom-6 inset-x-3 sm:left-auto sm:right-5 z-50 flex flex-col gap-2 sm:max-w-sm sm:w-[calc(100vw-2.5rem)] pointer-events-none"
       >
         <AnimatePresence>
           {toasts.map((t) => {

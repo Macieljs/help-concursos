@@ -85,8 +85,12 @@ export function NewTopicModal({
       title="Novo assunto"
       subtitle="Adicione uma aula ou tópico manualmente ao edital ativo."
     >
-      <form onSubmit={handleSubmit} className="p-6 space-y-4 overflow-y-auto">
-              <div className="grid grid-cols-3 gap-3">
+      <form
+        onSubmit={handleSubmit}
+        className="flex-1 min-h-0 overflow-hidden flex flex-col"
+      >
+        <div className="p-4 sm:p-6 space-y-4 flex-1 min-h-0 overflow-y-auto">
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
                 <div>
                   <label className="text-xs font-semibold text-[#5E687B]">Código</label>
                   <input
@@ -97,7 +101,7 @@ export function NewTopicModal({
                     className="mt-1 w-full px-3 py-2 text-[13px] bg-white border border-[#E6E9EF] rounded-xl focus:outline-none focus:border-[#164E3F]"
                   />
                 </div>
-                <div className="col-span-2">
+                <div className="sm:col-span-2">
                   <label className="text-xs font-semibold text-[#5E687B]">
                     Aula / Assunto
                   </label>
@@ -111,7 +115,7 @@ export function NewTopicModal({
                 </div>
               </div>
 
-              <div className="grid grid-cols-2 gap-3">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div>
                   <label className="text-xs font-semibold text-[#5E687B]">Bloco</label>
                   <select
@@ -136,7 +140,7 @@ export function NewTopicModal({
                 </div>
               </div>
 
-              <div className="grid grid-cols-2 gap-3">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div>
                   <label className="text-xs font-semibold text-[#5E687B]">
                     Onda / Fase
@@ -172,7 +176,7 @@ export function NewTopicModal({
                 </div>
               </div>
 
-              <div className="grid grid-cols-3 gap-3">
+              <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
                 <div>
                   <label className="text-xs font-semibold text-[#5E687B]">Horas est.</label>
                   <input
@@ -194,7 +198,7 @@ export function NewTopicModal({
                     className="mt-1 w-full px-3 py-2 text-[13px] tabular-nums bg-white border border-[#E6E9EF] rounded-xl focus:outline-none focus:border-[#164E3F]"
                   />
                 </div>
-                <div>
+                <div className="col-span-2 sm:col-span-1">
                   <label className="text-xs font-semibold text-[#5E687B]">Triagem</label>
                   <select
                     value={triage}
@@ -207,7 +211,7 @@ export function NewTopicModal({
                 </div>
               </div>
 
-              <div className="grid grid-cols-2 gap-3">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div>
                   <label className="text-xs font-semibold text-[#5E687B]">Professor</label>
                   <input
@@ -255,15 +259,28 @@ export function NewTopicModal({
                   <span>{formError}</span>
                 </div>
               )}
+        </div>
 
-              <div className="flex justify-end gap-2 pt-2 border-t border-[#ECEEF2]">
-                <TactileButton type="button" variant="ghost" onClick={onClose}>
-                  Cancelar
-                </TactileButton>
-                <TactileButton type="submit" variant="primary" disabled={saving}>
-                  {saving ? "Adicionando..." : "Adicionar"}
-                </TactileButton>
-              </div>
+        <div className="px-4 sm:px-6 py-3.5 sm:py-4 pb-[max(0.875rem,env(safe-area-inset-bottom))] border-t border-[#ECEEF2] bg-[#FAFBFD] flex items-center justify-end gap-2 sm:gap-2.5 shrink-0">
+          <TactileButton
+            type="button"
+            variant="secondary"
+            size="md"
+            onClick={onClose}
+            className="flex-1 sm:flex-none"
+          >
+            Cancelar
+          </TactileButton>
+          <TactileButton
+            type="submit"
+            variant="primary"
+            size="md"
+            disabled={saving}
+            className="flex-1 sm:flex-none"
+          >
+            {saving ? "Adicionando..." : "Adicionar"}
+          </TactileButton>
+        </div>
       </form>
     </ModalShell>
   );

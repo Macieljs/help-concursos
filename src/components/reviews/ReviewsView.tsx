@@ -83,7 +83,7 @@ export function ReviewsView() {
         key={t.id}
         layout
         transition={TRANSITION_FAST}
-        className="px-5 py-4 rounded-xl bg-[#F6F7F9] border border-transparent hover:bg-white hover:border-[#E5E8EE] surface-interactive space-y-3"
+        className="px-3.5 sm:px-5 py-3.5 sm:py-4 rounded-xl bg-[#F6F7F9] border border-transparent hover:bg-white hover:border-[#E5E8EE] surface-interactive space-y-3"
       >
         <div
           onClick={() => openTopicDrawer(t.id)}
@@ -122,11 +122,11 @@ export function ReviewsView() {
                 </button>
               )}
             </div>
-            <div className="text-[15.5px] font-bold tracking-[-0.015em] text-[#0F1419] truncate">
+            <div className="text-[15px] sm:text-[15.5px] font-bold tracking-[-0.015em] text-[#0F1419] truncate">
               {t.title}
             </div>
-            <div className="text-[13.5px] text-[#5E687B] flex items-center gap-2">
-              <span>{t.discipline}</span>
+            <div className="text-[13px] sm:text-[13.5px] text-[#5E687B] flex items-center gap-2 flex-wrap">
+              <span className="truncate max-w-full">{t.discipline}</span>
               {t.questionsDone > 0 && (
                 <AccuracyPill
                   done={t.questionsDone}
@@ -138,7 +138,7 @@ export function ReviewsView() {
           </div>
 
           <div
-            className="flex items-center gap-2 shrink-0"
+            className="flex flex-wrap items-center gap-1.5 sm:gap-2 shrink-0"
             onClick={(e) => e.stopPropagation()}
           >
             {variant !== "mastered" ? (
@@ -174,6 +174,7 @@ export function ReviewsView() {
                   variant="ghost"
                   size="sm"
                   onClick={() => handleMaster(t)}
+                  aria-label="Marcar como dominado"
                   title="Marcar como dominado"
                 >
                   <Award className="w-4 h-4 text-[#2F7A5E]" />
@@ -274,28 +275,28 @@ export function ReviewsView() {
       />
 
       {/* Highlighted Summary Boxes */}
-      <div className="grid grid-cols-2 sm:grid-cols-4 gap-4 tabular-nums">
-        <div className="p-4 rounded-2xl bg-[#EDF7F3] border border-[#C5E2D7] card-hover-accent">
-          <div className="text-[13px] font-medium text-[#144A3C]">Para agora</div>
-          <div className="text-[26px] font-bold text-[#164E3F] mt-1 leading-none">
+      <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 sm:gap-4 tabular-nums">
+        <div className="p-3.5 sm:p-4 rounded-2xl bg-[#EDF7F3] border border-[#C5E2D7] card-hover-accent">
+          <div className="text-[12.5px] sm:text-[13px] font-medium text-[#144A3C]">Para agora</div>
+          <div className="text-[24px] sm:text-[26px] font-bold text-[#164E3F] mt-1 leading-none">
             {due.length}
           </div>
         </div>
-        <div className="p-4 rounded-2xl bg-white border border-[#E2E6EE] surface-elevated card-hover">
-          <div className="text-[13px] font-medium text-[#556070]">Próximos 7 dias</div>
-          <div className="text-[26px] font-bold text-[#1F2937] mt-1 leading-none">
+        <div className="p-3.5 sm:p-4 rounded-2xl bg-white border border-[#E2E6EE] surface-elevated card-hover">
+          <div className="text-[12.5px] sm:text-[13px] font-medium text-[#556070]">Próximos 7 dias</div>
+          <div className="text-[24px] sm:text-[26px] font-bold text-[#1F2937] mt-1 leading-none">
             {groups.next7Days.length}
           </div>
         </div>
-        <div className="p-4 rounded-2xl bg-white border border-[#E2E6EE] surface-elevated card-hover">
-          <div className="text-[13px] font-medium text-[#556070]">Mais adiante</div>
-          <div className="text-[26px] font-bold text-[#1F2937] mt-1 leading-none">
+        <div className="p-3.5 sm:p-4 rounded-2xl bg-white border border-[#E2E6EE] surface-elevated card-hover">
+          <div className="text-[12.5px] sm:text-[13px] font-medium text-[#556070]">Mais adiante</div>
+          <div className="text-[24px] sm:text-[26px] font-bold text-[#1F2937] mt-1 leading-none">
             {groups.upcoming.length}
           </div>
         </div>
-        <div className="p-4 rounded-2xl bg-white border border-[#E2E6EE] surface-elevated card-hover">
-          <div className="text-[13px] font-medium text-[#556070]">Dominadas</div>
-          <div className="text-[26px] font-bold text-[#2A7B65] mt-1 leading-none">
+        <div className="p-3.5 sm:p-4 rounded-2xl bg-white border border-[#E2E6EE] surface-elevated card-hover">
+          <div className="text-[12.5px] sm:text-[13px] font-medium text-[#556070]">Dominadas</div>
+          <div className="text-[24px] sm:text-[26px] font-bold text-[#2A7B65] mt-1 leading-none">
             {groups.mastered.length}
           </div>
         </div>

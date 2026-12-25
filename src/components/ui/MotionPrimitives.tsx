@@ -56,9 +56,9 @@ export function TactileButton({
   };
 
   const sizes = {
-    xs: "h-8 px-3 text-[13px] gap-1.5 rounded-lg",
-    sm: "h-9 px-3.5 text-[13.5px] gap-1.5 rounded-xl",
-    md: "h-10 px-4 text-[14.5px] gap-2 rounded-xl",
+    xs: "min-h-[34px] sm:min-h-[32px] px-3 py-1.5 text-[13px] gap-1.5 rounded-lg",
+    sm: "min-h-[38px] sm:min-h-[36px] px-3.5 py-1.5 text-[13.5px] gap-1.5 rounded-xl",
+    md: "min-h-[42px] sm:min-h-[40px] px-4 py-2 text-[14.5px] gap-2 rounded-xl",
   };
 
   return (
@@ -111,7 +111,7 @@ export function ModalShell({
         <div
           onPaste={onPaste}
           className={clsx(
-            "fixed inset-0 flex items-center justify-center p-4 sm:p-6",
+            "fixed inset-0 flex items-end sm:items-center justify-center p-0 sm:p-6",
             zIndexClass
           )}
         >
@@ -128,31 +128,33 @@ export function ModalShell({
             role="dialog"
             aria-modal="true"
             aria-label={ariaLabel ?? title}
-            initial={{ opacity: 0, y: 12, scale: 0.985 }}
+            initial={{ opacity: 0, y: 16, scale: 0.99 }}
             animate={{ opacity: 1, y: 0, scale: 1 }}
-            exit={{ opacity: 0, y: 8, scale: 0.99 }}
+            exit={{ opacity: 0, y: 12, scale: 0.99 }}
             transition={{ duration: 0.22, ease: EASE_CALM }}
             className={clsx(
-              "relative z-10 w-full bg-white rounded-2xl border-2 border-[#164E3F]/65 ring-4 ring-[#1B2230]/10 shadow-[0_32px_90px_rgba(24,31,45,0.36),0_10px_28px_rgba(24,31,45,0.18)] max-h-[92vh] flex flex-col overflow-hidden",
+              "relative z-10 w-full bg-white rounded-t-2xl sm:rounded-2xl border-0 sm:border-2 border-[#164E3F]/65 ring-4 ring-[#1B2230]/10 shadow-[0_32px_90px_rgba(24,31,45,0.36),0_10px_28px_rgba(24,31,45,0.18)] max-h-[92dvh] sm:max-h-[90dvh] flex flex-col overflow-hidden",
               maxWidthClass,
               panelClassName
             )}
           >
-            <div className="px-7 py-4 border-b border-[#0F3D31] bg-[#164E3F] flex items-start justify-between gap-4">
+            <div className="px-4 sm:px-7 py-3.5 sm:py-4 border-b border-[#0F3D31] bg-[#164E3F] flex items-start justify-between gap-3 sm:gap-4 shrink-0">
               <div className="space-y-1 min-w-0">
                 {headerTop}
-                <h2 className="text-[18px] font-bold text-white leading-snug">
+                <h2 className="text-[16.5px] sm:text-[18px] font-bold text-white leading-snug break-words">
                   {title}
                 </h2>
                 {subtitle && (
-                  <p className="text-[13px] text-[#C8E4DA]">{subtitle}</p>
+                  <p className="text-[12.5px] sm:text-[13px] text-[#C8E4DA] leading-snug">
+                    {subtitle}
+                  </p>
                 )}
               </div>
               <button
                 type="button"
                 onClick={onClose}
                 aria-label="Fechar"
-                className="p-2 rounded-xl text-[#C8E4DA] hover:text-white hover:bg-white/15 transition-colors cursor-pointer shrink-0"
+                className="w-9 h-9 sm:w-10 sm:h-10 rounded-xl text-[#C8E4DA] hover:text-white hover:bg-white/15 flex items-center justify-center transition-colors cursor-pointer shrink-0"
               >
                 <X className="w-5 h-5" />
               </button>
@@ -198,17 +200,19 @@ export function PageHeader({
   actions?: React.ReactNode;
 }) {
   return (
-    <div className="pb-5 border-b border-[#ECEEF2] flex flex-col sm:flex-row sm:items-end justify-between gap-4">
+    <div className="pb-4 sm:pb-5 border-b border-[#ECEEF2] flex flex-col sm:flex-row sm:items-end justify-between gap-3 sm:gap-4">
       <div className="min-w-0">
-        <h1 className="text-[26px] sm:text-[28px] font-extrabold tracking-[-0.03em] text-[#0F1419] leading-tight">
+        <h1 className="text-[22px] sm:text-[28px] font-extrabold tracking-[-0.03em] text-[#0F1419] leading-tight break-words">
           {title}
         </h1>
         {subtitle && (
-          <p className="text-[14.5px] text-[#4B5563] mt-1">{subtitle}</p>
+          <p className="text-[13.5px] sm:text-[14.5px] text-[#4B5563] mt-1 leading-relaxed">
+            {subtitle}
+          </p>
         )}
       </div>
       {actions && (
-        <div className="flex flex-wrap items-center gap-2.5 shrink-0">
+        <div className="flex flex-wrap items-center gap-2 sm:gap-2.5 shrink-0 max-w-full">
           {actions}
         </div>
       )}
@@ -268,7 +272,7 @@ export function SegmentedControl<T extends string>({
   return (
     <div
       className={clsx(
-        "inline-flex items-center p-1 rounded-xl gap-0.5 bg-[#F3F5F7] border border-[#E6E9F0]",
+        "inline-flex items-center p-1 rounded-xl gap-0.5 bg-[#F3F5F7] border border-[#E6E9F0] max-w-full overflow-x-auto no-scrollbar",
         className
       )}
     >
@@ -280,7 +284,7 @@ export function SegmentedControl<T extends string>({
             type="button"
             onClick={() => onChange(opt.value)}
             className={clsx(
-              "relative px-3.5 py-2 text-[13.5px] font-medium rounded-lg transition-colors duration-150 cursor-pointer select-none",
+              "relative px-3 sm:px-3.5 py-2 text-[13px] sm:text-[13.5px] font-medium rounded-lg transition-colors duration-150 cursor-pointer select-none whitespace-nowrap shrink-0",
               active
                 ? "text-[#144A3C]"
                 : "text-[#556070] hover:text-[#1F2937]"
@@ -290,7 +294,7 @@ export function SegmentedControl<T extends string>({
               <motion.span
                 layoutId={layoutId}
                 transition={{ duration: 0.22, ease: EASE_CALM }}
-                className="absolute inset-0 bg-white rounded-lg shadow-[0_1px_3px_rgba(22,78,63,0.12)] border border-[#DCE6E2]"
+                className="absolute inset-0 bg-white rounded-lg shadow-[0_1px_3px_rgba(22,78,63,0.12)] border border-[#C5E2D7]"
               />
             )}
             <span className="relative z-10">{opt.label}</span>
@@ -439,12 +443,12 @@ export function TopicCombobox({
                   value={query}
                   onChange={(e) => setQuery(e.target.value)}
                   placeholder="Buscar por assunto, código ou disciplina..."
-                  className="w-full pl-8 pr-3 py-2 text-[13px] bg-[#F6F7F9] rounded-xl focus:outline-none focus:bg-white focus:ring-1 focus:ring-[#164E3F]"
+                  className="w-full pl-8 pr-3 py-2 text-[16px] sm:text-[13px] bg-[#F6F7F9] rounded-xl focus:outline-none focus:bg-white focus:ring-1 focus:ring-[#164E3F]"
                 />
               </div>
             </div>
 
-            <div className="max-h-60 overflow-y-auto p-1.5 space-y-0.5">
+            <div className="max-h-[40dvh] sm:max-h-60 overflow-y-auto p-1.5 space-y-0.5">
               {filtered.length === 0 ? (
                 <div className="py-6 text-center text-xs text-[#8490A0]">
                   Nenhum assunto encontrado.
@@ -462,7 +466,7 @@ export function TopicCombobox({
                         setQuery("");
                       }}
                       className={clsx(
-                        "w-full px-3 py-2 rounded-xl text-left flex items-center justify-between gap-3 transition-colors cursor-pointer",
+                        "w-full px-3 py-2.5 sm:py-2 rounded-xl text-left flex items-center justify-between gap-3 transition-colors cursor-pointer",
                         isSelected
                           ? "bg-[#EDF7F3] text-[#144A3C]"
                           : "hover:bg-[#F6F7F9] text-[#1F2937]"

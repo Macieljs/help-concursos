@@ -42,14 +42,12 @@ export function CycleWheel({
   const startOffsetDeg = total > 1 ? ((gapPx / 2) / circumference) * 360 : 0;
 
   return (
-    <div className="flex flex-col sm:flex-row lg:flex-col items-center gap-5">
+    <div className="flex flex-col sm:flex-row lg:flex-col items-center gap-4 sm:gap-5">
       {/* SVG Segmented Ring */}
-      <div className="relative w-[216px] h-[216px] shrink-0 select-none">
+      <div className="relative w-[184px] h-[184px] sm:w-[216px] sm:h-[216px] shrink-0 select-none">
         <svg
-          width={size}
-          height={size}
           viewBox={`0 0 ${size} ${size}`}
-          className="-rotate-90 overflow-visible"
+          className="w-full h-full -rotate-90 overflow-visible"
           role="img"
           aria-label={`Volta ${roundNumber}: ${completedCount} de ${blocks.length} blocos concluídos`}
         >
@@ -118,7 +116,7 @@ export function CycleWheel({
               type="button"
               onClick={() => onSelectBlock(block)}
               className={clsx(
-                "px-2.5 py-1.5 rounded-xl text-left flex items-center gap-2 transition-all cursor-pointer text-[12.5px] font-medium truncate border",
+                "px-2.5 py-2 sm:py-1.5 min-h-[38px] sm:min-h-0 rounded-xl text-left flex items-center gap-2 transition-all cursor-pointer text-[12.5px] font-medium truncate border",
                 isActive
                   ? "bg-[#EDF7F3] border-[#B4D9CC] text-[#144A3C]"
                   : isDone

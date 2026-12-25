@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useMemo, useState } from "react";
+import React, { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { ArrowLeft } from "lucide-react";
 import {
@@ -39,7 +39,16 @@ export function PerformanceView() {
     useStudy();
 
   const [analyticsTab, setAnalyticsTab] = useState<AnalyticsTab>("rhythm");
+  const [isCompact, setIsCompact] = useState(false);
   const todayKey = toDateKey();
+
+  useEffect(() => {
+    const mq = window.matchMedia("(max-width: 639px)");
+    const update = () => setIsCompact(mq.matches);
+    update();
+    mq.addEventListener("change", update);
+    return () => mq.removeEventListener("change", update);
+  }, []);
 
   const metrics = useMemo(
     () => getDashboardMetrics(topics, sessions, settings, todayKey),
@@ -99,19 +108,19 @@ export function PerformanceView() {
       />
 
       {/* Detailed KPI Summary */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-        <div className="p-5 rounded-2xl bg-white border border-[#E2E6EE] surface-elevated card-hover space-y-3">
-          <div className="flex items-center justify-between text-[13px] font-semibold text-[#4B5563]">
-            <span>Horas na semana</span>
-            <span className="font-mono tabular-nums text-xs font-semibold text-[#144A3C]">
+      <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
+        <div className="p-3.5 sm:p-5 rounded-2xl bg-white border border-[#E2E6EE] surface-elevated card-hover space-y-2.5 sm:space-y-3">
+          <div className="flex items-center justify-between gap-1 text-[12px] sm:text-[13px] font-semibold text-[#4B5563]">
+            <span className="truncate">Horas na semana</span>
+            <span className="font-mono tabular-nums text-[11px] sm:text-xs font-semibold text-[#144A3C] shrink-0">
               {metrics.weeklyGoalPct}%
             </span>
           </div>
-          <div className="flex items-baseline gap-1.5 tabular-nums">
-            <span className="text-[28px] font-extrabold tracking-[-0.03em] text-[#0F1419] leading-none">
+          <div className="flex items-baseline gap-1.5 tabular-nums flex-wrap">
+            <span className="text-[22px] sm:text-[28px] font-extrabold tracking-[-0.03em] text-[#0F1419] leading-none">
               {formatHours(metrics.weekHours)}
             </span>
-            <span className="font-mono text-[13px] text-[#6B7280]">
+            <span className="font-mono text-[12px] sm:text-[13px] text-[#6B7280]">
               / {settings.weeklyGoalHours}h
             </span>
           </div>
@@ -121,18 +130,18 @@ export function PerformanceView() {
           />
         </div>
 
-        <div className="p-5 rounded-2xl bg-white border border-[#E2E6EE] surface-elevated card-hover space-y-3">
-          <div className="flex items-center justify-between text-[13px] font-semibold text-[#4B5563]">
-            <span>Acerto 30d ({activeExam.board})</span>
-            <span className="font-mono tabular-nums text-xs text-[#6B7280]">
+        <div className="p-3.5 sm:p-5 rounded-2xl bg-white border border-[#E2E6EE] surface-elevated card-hover space-y-2.5 sm:space-y-3">
+          <div className="flex items-center justify-between gap-1 text-[12px] sm:text-[13px] font-semibold text-[#4B5563]">
+            <span className="truncate">Acerto 30d</span>
+            <span className="font-mono tabular-nums text-[11px] sm:text-xs text-[#6B7280] shrink-0">
               Meta {settings.accuracyTarget}%
             </span>
           </div>
-          <div className="flex items-baseline gap-2 tabular-nums flex-wrap">
-            <span className="text-[28px] font-extrabold tracking-[-0.03em] text-[#0F1419] leading-none">
+          <div className="flex items-baseline gap-1.5 sm:gap-2 tabular-nums flex-wrap">
+            <span className="text-[22px] sm:text-[28px] font-extrabold tracking-[-0.03em] text-[#0F1419] leading-none">
               {displayAccuracy !== null ? `${displayAccuracy}%` : "—"}
             </span>
-            <span className="font-mono text-[12.5px] text-[#6B7280]">
+            <span className="font-mono text-[11.5px] sm:text-[12.5px] text-[#6B7280]">
               {metrics.recentQuestions30d > 0
                 ? `${metrics.recentQuestions30d}q`
                 : `${metrics.totalQuestions}q`}
@@ -156,19 +165,19 @@ export function PerformanceView() {
 
         <Link
           href="/edital"
-          className="p-5 rounded-2xl bg-white border border-[#E2E6EE] surface-elevated card-hover space-y-3 block"
+          className="p-3.5 sm:p-5 rounded-2xl bg-white border border-[#E2E6EE] surface-elevated card-hover space-y-2.5 sm:space-y-3 block"
         >
-          <div className="flex items-center justify-between text-[13px] font-semibold text-[#4B5563]">
-            <span>Edital concluído</span>
-            <span className="font-mono tabular-nums text-xs text-[#6B7280]">
-              {metrics.completedTopics}/{metrics.activeTopicsCount} aulas
+          <div className="flex items-center justify-between gap-1 text-[12px] sm:text-[13px] font-semibold text-[#4B5563]">
+            <span className="truncate">Edital concluído</span>
+            <span className="font-mono tabular-nums text-[11px] sm:text-xs text-[#6B7280] shrink-0">
+              {metrics.completedTopics}/{metrics.activeTopicsCount}
             </span>
           </div>
-          <div className="flex items-baseline gap-2 tabular-nums flex-wrap">
-            <span className="text-[28px] font-extrabold tracking-[-0.03em] text-[#0F1419] leading-none">
+          <div className="flex items-baseline gap-1.5 sm:gap-2 tabular-nums flex-wrap">
+            <span className="text-[22px] sm:text-[28px] font-extrabold tracking-[-0.03em] text-[#0F1419] leading-none">
               {syllabusPct}%
             </span>
-            <span className="font-mono text-[12px] text-[#6B7280]">
+            <span className="font-mono text-[11px] sm:text-[12px] text-[#6B7280]">
               {formatHours(metrics.theoryHours)} teo /{" "}
               {formatHours(metrics.practiceHours)} prát
             </span>
@@ -182,31 +191,30 @@ export function PerformanceView() {
 
         <Link
           href="/revisoes"
-          className={`p-5 rounded-2xl border space-y-3 block ${
+          className={`p-3.5 sm:p-5 rounded-2xl border space-y-2.5 sm:space-y-3 block ${
             dueReviews.length > 0
               ? "bg-[#EDF7F3] border-[#C5E2D7] card-hover-accent"
               : "bg-white border-[#E2E6EE] surface-elevated card-hover"
           }`}
         >
-          <div className="flex items-center justify-between text-[13px] font-semibold text-[#4B5563]">
-            <span className={dueReviews.length > 0 ? "text-[#144A3C]" : undefined}>
+          <div className="flex items-center justify-between gap-1 text-[12px] sm:text-[13px] font-semibold text-[#4B5563]">
+            <span className={dueReviews.length > 0 ? "text-[#144A3C] truncate" : "truncate"}>
               Revisões hoje
             </span>
-            <span className="font-mono tabular-nums text-xs text-[#4B5563]">
-              {reviews.mastered.length}{" "}
-              {reviews.mastered.length === 1 ? "dominada" : "dominadas"}
+            <span className="font-mono tabular-nums text-[11px] sm:text-xs text-[#4B5563] shrink-0">
+              {reviews.mastered.length} dom.
             </span>
           </div>
-          <div className="flex items-baseline gap-2 tabular-nums">
-            <span className="text-[28px] font-extrabold tracking-[-0.03em] text-[#164E3F] leading-none">
+          <div className="flex items-baseline gap-1.5 sm:gap-2 tabular-nums flex-wrap">
+            <span className="text-[22px] sm:text-[28px] font-extrabold tracking-[-0.03em] text-[#164E3F] leading-none">
               {dueReviews.length}
             </span>
-            <span className="font-mono text-[12.5px] text-[#356355]">
+            <span className="font-mono text-[11.5px] sm:text-[12.5px] text-[#356355]">
               +{reviews.next7Days.length} próx. 7d
             </span>
           </div>
-          <div className="text-xs font-bold text-[#144A3C]">
-            {dueReviews.length > 0 ? "Abrir fila de revisão →" : "Tudo em dia →"}
+          <div className="text-[11.5px] sm:text-xs font-bold text-[#144A3C]">
+            {dueReviews.length > 0 ? "Abrir revisão →" : "Tudo em dia →"}
           </div>
         </Link>
       </div>
@@ -222,19 +230,19 @@ export function PerformanceView() {
             value={analyticsTab}
             onChange={setAnalyticsTab}
             options={[
-              { value: "rhythm", label: "Ritmo (7 dias)" },
-              { value: "accuracy", label: "Acerto por disciplina" },
-              { value: "waves", label: "Progresso por onda" },
+              { value: "rhythm", label: "Ritmo (7d)" },
+              { value: "accuracy", label: "Disciplinas" },
+              { value: "waves", label: "Ondas" },
             ]}
           />
         </div>
 
         {analyticsTab === "rhythm" && (
-          <div className="p-5 rounded-2xl border border-[#E5E8EE] bg-white card-hover">
-            <div className="flex items-center justify-between text-xs text-[#6E7789] mb-4">
+          <div className="p-4 sm:p-5 rounded-2xl border border-[#E5E8EE] bg-white card-hover">
+            <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 text-xs text-[#6E7789] mb-4">
               <span>Horas líquidas por dia</span>
               <span className="font-mono tabular-nums">
-                Média por dia ativo: {formatMinutes(metrics.avgMinutesPerActiveDay)}
+                Média/dia ativo: {formatMinutes(metrics.avgMinutesPerActiveDay)}
               </span>
             </div>
             <div className="h-[220px] w-full">
@@ -323,7 +331,7 @@ export function PerformanceView() {
                   <BarChart
                     data={disciplineChartData}
                     layout="vertical"
-                    margin={{ top: 4, right: 16, left: 8, bottom: 0 }}
+                    margin={{ top: 4, right: isCompact ? 10 : 16, left: isCompact ? 0 : 8, bottom: 0 }}
                   >
                     <CartesianGrid
                       strokeDasharray="3 3"
@@ -341,8 +349,8 @@ export function PerformanceView() {
                     <YAxis
                       type="category"
                       dataKey="shortLabel"
-                      width={130}
-                      tick={{ fontSize: 12, fill: "var(--chart-axis)" }}
+                      width={isCompact ? 92 : 130}
+                      tick={{ fontSize: isCompact ? 11 : 12, fill: "var(--chart-axis)" }}
                       axisLine={false}
                       tickLine={false}
                     />

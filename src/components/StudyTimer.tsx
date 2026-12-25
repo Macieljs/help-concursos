@@ -325,7 +325,7 @@ export function StudyTimer() {
           aria-expanded={open}
           title="Cronômetro / Pomodoro de hora líquida"
           className={clsx(
-            "inline-flex items-center gap-2 h-9 px-3 rounded-xl border text-[13px] font-medium transition-colors cursor-pointer",
+            "inline-flex items-center justify-center gap-1.5 sm:gap-2 h-9 min-w-[36px] px-2.5 sm:px-3 rounded-xl border text-[12.5px] sm:text-[13px] font-medium transition-colors cursor-pointer",
             running
               ? "bg-[#0F3D31] border-[#6EE7B7]/60 text-white shadow-[0_0_0_2px_rgba(110,231,183,0.16)]"
               : isActive
@@ -353,33 +353,42 @@ export function StudyTimer() {
         </button>
       </div>
 
-      {/* Popover Panel */}
+      {/* Popover Panel (viewport-clamped sheet on mobile, anchored popover on sm+) */}
       <AnimatePresence>
         {open && (
-          <motion.div
-            role="dialog"
-            aria-label="Cronômetro de estudo"
-            initial={{ opacity: 0, y: -6, scale: 0.98 }}
-            animate={{ opacity: 1, y: 0, scale: 1 }}
-            exit={{ opacity: 0, y: -6, scale: 0.98 }}
-            transition={TRANSITION_FAST}
-            className="absolute right-0 mt-2 z-50 w-[348px] max-w-[92vw] bg-white rounded-2xl border-2 border-[#164E3F]/50 shadow-[0_24px_60px_rgba(15,20,25,0.22)] overflow-hidden text-[#0F1419]"
-          >
-            {/* Header */}
-            <div className="px-4 py-3 bg-[#164E3F] text-white flex items-center justify-between gap-2">
-              <div className="flex items-center gap-2 text-[13.5px] font-bold">
-                <Timer className="w-4 h-4 text-[#6EE7B7]" />
-                <span>Cronômetro de hora líquida</span>
+          <>
+            <motion.div
+              initial={{ opacity: 0 }}
+              animate={{ opacity: 1 }}
+              exit={{ opacity: 0 }}
+              transition={TRANSITION_FAST}
+              onClick={() => setOpen(false)}
+              className="sm:hidden fixed inset-0 z-40 bg-[#1B2230]/40 backdrop-blur-[2px]"
+            />
+            <motion.div
+              role="dialog"
+              aria-label="Cronômetro de estudo"
+              initial={{ opacity: 0, y: -6, scale: 0.98 }}
+              animate={{ opacity: 1, y: 0, scale: 1 }}
+              exit={{ opacity: 0, y: -6, scale: 0.98 }}
+              transition={TRANSITION_FAST}
+              className="fixed inset-x-3 top-[calc(4rem+env(safe-area-inset-top))] max-h-[calc(100dvh-5rem-env(safe-area-inset-top)-env(safe-area-inset-bottom))] overflow-y-auto sm:overflow-visible sm:max-h-none sm:absolute sm:inset-x-auto sm:top-auto sm:right-0 sm:mt-2 z-50 sm:w-[348px] bg-white rounded-2xl border-2 border-[#164E3F]/50 shadow-[0_24px_60px_rgba(15,20,25,0.22)] text-[#0F1419]"
+            >
+              {/* Header */}
+              <div className="px-4 py-3 bg-[#164E3F] text-white rounded-t-[14px] flex items-center justify-between gap-2 sticky top-0 z-10 sm:static">
+                <div className="flex items-center gap-2 text-[13.5px] font-bold">
+                  <Timer className="w-4 h-4 text-[#6EE7B7]" />
+                  <span>Cronômetro de hora líquida</span>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setOpen(false)}
+                  aria-label="Fechar cronômetro"
+                  className="p-1.5 rounded-lg text-[#C8E4DA] hover:text-white hover:bg-white/15 cursor-pointer"
+                >
+                  <X className="w-4 h-4" />
+                </button>
               </div>
-              <button
-                type="button"
-                onClick={() => setOpen(false)}
-                aria-label="Fechar cronômetro"
-                className="p-1 rounded-lg text-[#C8E4DA] hover:text-white hover:bg-white/15 cursor-pointer"
-              >
-                <X className="w-4 h-4" />
-              </button>
-            </div>
 
             <div className="p-4 space-y-4">
               {/* Mode selector */}
@@ -503,6 +512,7 @@ export function StudyTimer() {
               )}
             </div>
           </motion.div>
+          </>
         )}
       </AnimatePresence>
     </div>
