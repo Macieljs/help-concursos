@@ -1,11 +1,10 @@
 "use client";
 
-import React, { useState } from "react";
-import { AnimatePresence, motion } from "framer-motion";
-import { X, AlertCircle, AlertTriangle } from "lucide-react";
+import React, { useMemo, useState } from "react";
+import { AlertCircle, AlertTriangle } from "lucide-react";
 import { useStudy } from "./StudyProvider";
 import { getExamWaves } from "@/lib/study-engine";
-import { TactileButton, TRANSITION_FAST } from "./ui/MotionPrimitives";
+import { ModalShell, TactileButton } from "./ui/MotionPrimitives";
 
 export function NewTopicModal({
   open,
@@ -21,7 +20,7 @@ export function NewTopicModal({
   const [discipline, setDiscipline] = useState("");
   const [professor, setProfessor] = useState("");
   const [wave, setWave] = useState("Fase 1");
-  const { allWaves } = getExamWaves(topics);
+  const { allWaves } = useMemo(() => getExamWaves(topics), [topics]);
   const [targetWeek, setTargetWeek] = useState("Semana 1");
   const [priority, setPriority] = useState(1);
   const [triage, setTriage] = useState("🔴 Estudo Completo");
@@ -78,37 +77,15 @@ export function NewTopicModal({
   }
 
   return (
-    <AnimatePresence>
-      {open && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
-          <motion.div
-            initial={{ opacity: 0 }}
-            animate={{ opacity: 1 }}
-            exit={{ opacity: 0 }}
-            onClick={onClose}
-            className="fixed inset-0 bg-[#2B3445]/20 backdrop-blur-[2px]"
-          />
-          <motion.div
-            initial={{ opacity: 0, y: 10 }}
-            animate={{ opacity: 1, y: 0 }}
-            exit={{ opacity: 0, y: 6 }}
-            transition={TRANSITION_FAST}
-            className="relative z-10 w-full max-w-lg bg-white rounded-2xl border border-[#ECEEF2] shadow-[0_20px_50px_rgba(43,52,69,0.12)] overflow-hidden"
-          >
-            <div className="px-6 py-4 border-b border-[#ECEEF2] flex items-center justify-between">
-              <h3 className="text-[15px] font-bold text-[#2B3445]">
-                Novo assunto
-              </h3>
-              <button
-                type="button"
-                onClick={onClose}
-                className="p-1.5 rounded-lg text-[#8C95A6] hover:bg-[#F6F7F9] cursor-pointer"
-              >
-                <X className="w-4 h-4" />
-              </button>
-            </div>
-
-            <form onSubmit={handleSubmit} className="p-6 space-y-4">
+    <ModalShell
+      open={open}
+      onClose={onClose}
+      maxWidthClass="max-w-lg"
+      zIndexClass="z-50"
+      title="Novo assunto"
+      subtitle="Adicione uma aula ou tópico manualmente ao edital ativo."
+    >
+      <form onSubmit={handleSubmit} className="p-6 space-y-4 overflow-y-auto">
               <div className="grid grid-cols-3 gap-3">
                 <div>
                   <label className="text-xs font-semibold text-[#5E687B]">Código</label>
@@ -287,10 +264,7 @@ export function NewTopicModal({
                   {saving ? "Adicionando..." : "Adicionar"}
                 </TactileButton>
               </div>
-            </form>
-          </motion.div>
-        </div>
-      )}
-    </AnimatePresence>
+      </form>
+    </ModalShell>
   );
 }

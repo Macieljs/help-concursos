@@ -1,25 +1,9 @@
 import { NextRequest, NextResponse } from "next/server";
 import { createTopic, getBootstrapData, importTopics } from "@/db/repository";
-import { parseTopicsFromCSV } from "@/lib/csv";
+import { MAX_CSV_BYTES, parseTopicsFromCSV } from "@/lib/csv";
 import { formatServerError } from "@/lib/errors";
 
 export const dynamic = "force-dynamic";
-
-const MAX_CSV_BYTES = 2 * 1024 * 1024; // 2MB
-
-export async function GET() {
-  try {
-    const data = await getBootstrapData();
-    return NextResponse.json({ topics: data.topics });
-  } catch (error) {
-    console.error("GET /api/topics error:", error);
-    const { message, status } = formatServerError(
-      error,
-      "Não foi possível listar os assuntos."
-    );
-    return NextResponse.json({ error: message }, { status });
-  }
-}
 
 export async function POST(req: NextRequest) {
   try {

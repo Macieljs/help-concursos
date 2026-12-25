@@ -12,7 +12,12 @@ import {
 } from "lucide-react";
 import { clsx } from "clsx";
 import { useStudy } from "../StudyProvider";
-import { exportTopicsToCSV, getCSVTemplate, parseTopicsFromCSV } from "@/lib/csv";
+import {
+  exportTopicsToCSV,
+  MAX_CSV_BYTES,
+  parseTopicsFromCSV,
+} from "@/lib/csv";
+import { downloadCSVTemplate, slugify, triggerDownload } from "@/lib/download";
 import { formatHours, getExamWaves, shortenWave } from "@/lib/study-engine";
 import { Topic } from "@/lib/types";
 import {
@@ -100,30 +105,19 @@ export function SyllabusView() {
   }
 
   function handleExportCSV() {
-    const csv = exportTopicsToCSV(topics);
-    const blob = new Blob([csv], { type: "text/csv;charset=utf-8;" });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement("a");
-    const slug = activeExam.name
-      .toLowerCase()
-      .replace(/[^a-z0-9]+/g, "-")
-      .replace(/(^-|-$)/g, "");
-    a.href = url;
-    a.download = `help-concursos-${slug || "edital"}-${new Date().toISOString().slice(0, 10)}.csv`;
-    a.click();
-    URL.revokeObjectURL(url);
+    const blob = new Blob([exportTopicsToCSV(topics)], {
+      type: "text/csv;charset=utf-8;",
+    });
+    const slug = slugify(activeExam.name) || "edital";
+    triggerDownload(
+      blob,
+      `help-concursos-${slug}-${new Date().toISOString().slice(0, 10)}.csv`
+    );
     notify("CSV exportado.");
   }
 
   function handleDownloadTemplate() {
-    const csv = getCSVTemplate();
-    const blob = new Blob([csv], { type: "text/csv;charset=utf-8;" });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement("a");
-    a.href = url;
-    a.download = "modelo-edital-help-concursos.csv";
-    a.click();
-    URL.revokeObjectURL(url);
+    downloadCSVTemplate();
     notify("Modelo CSV baixado!", "info");
   }
 
@@ -131,7 +125,7 @@ export function SyllabusView() {
     const file = e.target.files?.[0];
     if (!file) return;
     try {
-      if (file.size > 2 * 1024 * 1024) {
+      if (file.size > MAX_CSV_BYTES) {
         notify("Arquivo excede o limite de 2MB.", "error");
         return;
       }

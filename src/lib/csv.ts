@@ -1,5 +1,7 @@
 import { PRIORITY_LABELS, ReviewStage, Topic, TopicStatus } from "./types";
 
+export const MAX_CSV_BYTES = 2 * 1024 * 1024; // 2MB
+
 /**
  * RFC-4180 compliant CSV parser that safely handles quoted fields with commas and escaped quotes.
  */
@@ -145,9 +147,9 @@ export function parseTopicsFromCSV(
     });
 }
 
-function escapeCSV(val: string | number | null | undefined): string {
+export function escapeCSV(val: string | number | null | undefined): string {
   const str = String(val ?? "");
-  if (str.includes(",") || str.includes('"') || str.includes("\n")) {
+  if (str.includes(",") || str.includes('"') || str.includes("\n") || str.includes(";")) {
     return `"${str.replace(/"/g, '""')}"`;
   }
   return str;

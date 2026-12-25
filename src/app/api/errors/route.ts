@@ -4,7 +4,7 @@ import {
   getBootstrapData,
   listAllErrorNotesWithContext,
 } from "@/db/repository";
-import { formatServerError } from "@/lib/errors";
+import { formatServerError, validateErrorImageData } from "@/lib/errors";
 
 export const dynamic = "force-dynamic";
 
@@ -50,23 +50,9 @@ export async function POST(req: NextRequest) {
       );
     }
 
-    const rawImage =
-      typeof body.imageData === "string" && body.imageData.trim()
-        ? body.imageData.trim()
-        : null;
-    if (rawImage) {
-      if (!rawImage.startsWith("data:image/")) {
-        return NextResponse.json(
-          { error: "Formato de imagem inválido." },
-          { status: 400 }
-        );
-      }
-      if (rawImage.length > 600_000) {
-        return NextResponse.json(
-          { error: "Imagem muito grande após compressão. Tente um recorte menor." },
-          { status: 413 }
-        );
-      }
+    const img = validateErrorImageData(body.imageData);
+    if (img.error) {
+      return NextResponse.json({ error: img.error }, { status: img.status ?? 400 });
     }
 
     const note = await createErrorNote({
@@ -75,7 +61,7 @@ export async function POST(req: NextRequest) {
       correction: String(body.correction),
       cause: body.cause || "pegadinha_banca",
       questionUrl: typeof body.questionUrl === "string" ? body.questionUrl : "",
-      imageData: rawImage,
+      imageData: img.imageData,
     });
     return NextResponse.json({ errorNote: note }, { status: 201 });
   } catch (error) {

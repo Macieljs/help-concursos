@@ -59,3 +59,23 @@ export function isNetworkError(err: unknown): boolean {
     (err.message.includes("fetch") || err.message.includes("network") || err.message.includes("Network"))
   );
 }
+
+const MAX_ERROR_IMAGE_CHARS = 600_000;
+
+export function validateErrorImageData(
+  raw: unknown
+): { imageData: string | null; error?: string; status?: number } {
+  const value = typeof raw === "string" && raw.trim() ? raw.trim() : null;
+  if (!value) return { imageData: null };
+  if (!value.startsWith("data:image/")) {
+    return { imageData: null, error: "Formato de imagem inválido.", status: 400 };
+  }
+  if (value.length > MAX_ERROR_IMAGE_CHARS) {
+    return {
+      imageData: null,
+      error: "Imagem muito grande após compressão. Tente um recorte menor.",
+      status: 413,
+    };
+  }
+  return { imageData: value };
+}

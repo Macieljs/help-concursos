@@ -76,22 +76,21 @@ export function computeNextReview(
   referenceDateKey: string,
   action: "start" | "advance" | "reinforce" | "master",
   perf?: ReviewPerformanceContext
-): { reviewStage: ReviewStage; nextReviewAt: string | null; intervalDays: number | null } {
+): { reviewStage: ReviewStage; nextReviewAt: string | null } {
   if (action === "master") {
-    return { reviewStage: 5, nextReviewAt: null, intervalDays: null };
+    return { reviewStage: 5, nextReviewAt: null };
   }
   if (action === "reinforce") {
-    return { reviewStage: 1, nextReviewAt: addDays(referenceDateKey, 1), intervalDays: 1 };
+    return { reviewStage: 1, nextReviewAt: addDays(referenceDateKey, 1) };
   }
   if (action === "start") {
     if (currentStage === 0) {
-      return { reviewStage: 1, nextReviewAt: addDays(referenceDateKey, 1), intervalDays: 1 };
+      return { reviewStage: 1, nextReviewAt: addDays(referenceDateKey, 1) };
     }
     const days = REVIEW_STAGE_META[currentStage].days ?? 45;
     return {
       reviewStage: currentStage,
       nextReviewAt: addDays(referenceDateKey, days),
-      intervalDays: days,
     };
   }
 
@@ -107,14 +106,12 @@ export function computeNextReview(
       return {
         reviewStage: 1,
         nextReviewAt: addDays(referenceDateKey, 1),
-        intervalDays: 1,
       };
     }
     const reducedStage = Math.max(1, currentStage - 1) as ReviewStage;
     return {
       reviewStage: reducedStage,
       nextReviewAt: addDays(referenceDateKey, 3),
-      intervalDays: 3,
     };
   }
 
@@ -126,7 +123,6 @@ export function computeNextReview(
     return {
       reviewStage: 5,
       nextReviewAt: addDays(referenceDateKey, days),
-      intervalDays: days,
     };
   }
 
@@ -134,7 +130,6 @@ export function computeNextReview(
   return {
     reviewStage: nextStage,
     nextReviewAt: addDays(referenceDateKey, days),
-    intervalDays: days,
   };
 }
 
@@ -148,10 +143,8 @@ export interface CycleBlock {
   shortDiscipline: string;
   isFixed: boolean;
   completedInRound: boolean;
-  sessionCount: number;
   topic: Topic;
   pendingTopicsCount: number;
-  totalTopicsCount: number;
 }
 
 export interface DisciplineCycleState {
@@ -326,13 +319,11 @@ export function buildDisciplineCycle(
     })
     .sort((a, b) => a.studiedAt.localeCompare(b.studiedAt));
 
-  const sessionCounts = new Map<string, number>();
   const roundDone = new Set<string>();
   let roundNumber = 1;
 
   for (const s of qualifyingSessions) {
     const disc = topicToDiscipline.get(s.topicId)!;
-    sessionCounts.set(disc, (sessionCounts.get(disc) ?? 0) + 1);
     roundDone.add(disc);
     if (roundDone.size === activeDisciplineSet.size) {
       roundNumber += 1;
@@ -340,32 +331,16 @@ export function buildDisciplineCycle(
     }
   }
 
-  // Compute total topics per discipline (for subtle counter)
-  const totalByDiscipline = new Map<string, number>();
-  for (const t of topics) {
-    if (t.status === "Descartada") continue;
-    totalByDiscipline.set(
-      t.discipline,
-      (totalByDiscipline.get(t.discipline) ?? 0) + 1
-    );
-  }
-
   const rawBlocks: (CycleBlock & { slotIndex: number })[] = interleaved.map(
-    (entry, slotIndex) => {
-      const count = sessionCounts.get(entry.discipline) ?? 0;
-      const activeTopic = entry.topics[0];
-      return {
-        discipline: entry.discipline,
-        shortDiscipline: shortenDiscipline(entry.discipline),
-        isFixed: entry.isFixed,
-        completedInRound: roundDone.has(entry.discipline),
-        sessionCount: count,
-        topic: activeTopic,
-        pendingTopicsCount: entry.topics.length,
-        totalTopicsCount: totalByDiscipline.get(entry.discipline) ?? entry.topics.length,
-        slotIndex,
-      };
-    }
+    (entry, slotIndex) => ({
+      discipline: entry.discipline,
+      shortDiscipline: shortenDiscipline(entry.discipline),
+      isFixed: entry.isFixed,
+      completedInRound: roundDone.has(entry.discipline),
+      topic: entry.topics[0],
+      pendingTopicsCount: entry.topics.length,
+      slotIndex,
+    })
   );
 
   // Order pending blocks respecting manual Promote (cycleOrder <= 0) and Skip (cycleOrder > 680)
@@ -402,18 +377,6 @@ export function buildDisciplineCycle(
       ? (({ slotIndex: _ignored, ...rest }) => rest)(pending[0])
       : orderedBlocks[0] ?? null,
   };
-}
-
-/**
- * Returns the ordered active topics of the current discipline cycle.
- */
-export function buildFlexibleCycle(
-  topics: Topic[],
-  settings: StudySettings,
-  sessions: StudySession[] = []
-): Topic[] {
-  const state = buildDisciplineCycle(topics, sessions, settings);
-  return state.blocks.map((b) => b.topic);
 }
 
 export interface ReviewGroups {
@@ -478,15 +441,12 @@ export function getDashboardMetrics(
   const activeTopics = topics.filter((t) => t.status !== "Descartada");
   const weekStart = getWeekStart(todayKey);
   const weekEnd = addDays(weekStart, 6);
-  const monthPrefix = todayKey.slice(0, 7);
 
   const weekSessions = sessions.filter(
     (s) => s.studyDate >= weekStart && s.studyDate <= weekEnd
   );
-  const monthSessions = sessions.filter((s) => s.studyDate.startsWith(monthPrefix));
 
   const weekMinutes = weekSessions.reduce((acc, s) => acc + s.durationMinutes, 0);
-  const monthMinutes = monthSessions.reduce((acc, s) => acc + s.durationMinutes, 0);
   const totalMinutes = sessions.reduce((acc, s) => acc + s.durationMinutes, 0);
 
   // Average per studied day in last 30 days
@@ -524,8 +484,6 @@ export function getDashboardMetrics(
   const practiceHours = Math.round((practiceMinutes / 60) * 10) / 10;
 
   // Syllabus progress (measured by theory-completed topics, not uncapped hours)
-  const totalEstimatedHours = activeTopics.reduce((acc, t) => acc + t.estimatedHours, 0);
-  const totalStudiedHours = activeTopics.reduce((acc, t) => acc + t.studiedHours, 0);
   const completedTopics = activeTopics.filter(
     (t) => t.status === "Em Revisão" || t.status === "Dominada"
   ).length;
@@ -533,9 +491,6 @@ export function getDashboardMetrics(
     activeTopics.length > 0
       ? Math.round((completedTopics / activeTopics.length) * 100)
       : 0;
-  const lacunasCount = activeTopics.filter((t) =>
-    t.block.toLowerCase().includes("lacuna")
-  ).length;
 
   // Wave breakdown (dynamic from the exam's own topics)
   const { allWaves: wavesOrder } = getExamWaves(activeTopics);
@@ -549,7 +504,6 @@ export function getDashboardMetrics(
     const qCorrect = items.reduce((a, t) => a + t.questionsCorrect, 0);
     return {
       wave,
-      shortName: shortenWave(wave),
       totalCount: items.length,
       finishedCount,
       estimatedHours: Math.round(est * 10) / 10,
@@ -646,7 +600,6 @@ export function getDashboardMetrics(
 
   return {
     weekHours: Math.round((weekMinutes / 60) * 10) / 10,
-    monthHours: Math.round((monthMinutes / 60) * 10) / 10,
     totalHours: Math.round((totalMinutes / 60) * 10) / 10,
     weeklyGoalPct:
       settings.weeklyGoalHours > 0
@@ -655,19 +608,14 @@ export function getDashboardMetrics(
     avgMinutesPerActiveDay,
     streak,
     totalQuestions,
-    totalCorrect,
     overallAccuracy,
     recentQuestions30d,
-    recentCorrect30d,
     recentAccuracy30d,
     theoryHours,
     practiceHours,
     activeTopicsCount: activeTopics.length,
     completedTopics,
     syllabusCompletionPct,
-    totalEstimatedHours: Math.round(totalEstimatedHours * 10) / 10,
-    totalStudiedHours: Math.round(totalStudiedHours * 10) / 10,
-    lacunasCount,
     waveProgress,
     disciplineStats,
     last7Days,

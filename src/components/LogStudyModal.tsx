@@ -1,18 +1,16 @@
 "use client";
 
 import React, { useEffect, useMemo, useState } from "react";
-import { AnimatePresence, motion } from "framer-motion";
-import { X, AlertCircle, AlertTriangle } from "lucide-react";
+import { AlertCircle, AlertTriangle } from "lucide-react";
 import { clsx } from "clsx";
 import { useStudy } from "./StudyProvider";
 import { SessionType } from "@/lib/types";
 import { buildDisciplineCycle, toDateKey } from "@/lib/study-engine";
 import {
-  EASE_CALM,
+  ModalShell,
   TactileButton,
   TactileSwitch,
   TopicCombobox,
-  TRANSITION_FAST,
 } from "./ui/MotionPrimitives";
 
 const QUICK_DURATIONS = [
@@ -152,53 +150,24 @@ export function LogStudyModal() {
   }
 
   return (
-    <AnimatePresence>
-      {logModalOpen && (
-        <div className="fixed inset-0 z-[60] flex items-center justify-center p-4 sm:p-6">
-          <motion.div
-            initial={{ opacity: 0 }}
-            animate={{ opacity: 1 }}
-            exit={{ opacity: 0 }}
-            transition={TRANSITION_FAST}
-            onClick={closeLogModal}
-            className="fixed inset-0 bg-[#1B2230]/55 backdrop-blur-[4px]"
-          />
-
-          <motion.div
-            initial={{ opacity: 0, y: 12, scale: 0.985 }}
-            animate={{ opacity: 1, y: 0, scale: 1 }}
-            exit={{ opacity: 0, y: 8, scale: 0.99 }}
-            transition={{ duration: 0.22, ease: EASE_CALM }}
-            className="relative z-10 w-full max-w-5xl lg:h-[680px] max-h-[92vh] bg-white rounded-2xl border-2 border-[#164E3F]/65 ring-4 ring-[#1B2230]/10 shadow-[0_32px_90px_rgba(24,31,45,0.36),0_10px_28px_rgba(24,31,45,0.18)] flex flex-col overflow-hidden"
-          >
-            {/* Header */}
-            <div className="px-7 py-4 border-b border-[#0F3D31] bg-[#164E3F] flex items-center justify-between gap-4">
-              <div>
-                <h2 className="text-[18px] font-bold text-white">
-                  {sessionType === "revisao"
-                    ? "Registrar revisão"
-                    : "Registrar estudo"}
-                </h2>
-                <p className="text-[13px] text-[#C8E4DA]">
-                  {sessionType === "revisao"
-                    ? `Ajusta a próxima revisão conforme seu acerto (${activeExam.board}) e atualiza o desempenho.`
-                    : `Atualiza o ciclo, o calendário e o desempenho (${activeExam.board}). Marque "Concluí a teoria" para iniciar as revisões.`}
-                </p>
-              </div>
-              <button
-                type="button"
-                onClick={closeLogModal}
-                aria-label="Fechar"
-                className="p-2 rounded-xl text-[#C8E4DA] hover:text-white hover:bg-white/15 transition-colors cursor-pointer"
-              >
-                <X className="w-5 h-5" />
-              </button>
-            </div>
-
-            <form
-              onSubmit={handleSubmit}
-              className="flex-1 overflow-y-auto flex flex-col"
-            >
+    <ModalShell
+      open={logModalOpen}
+      onClose={closeLogModal}
+      maxWidthClass="max-w-5xl"
+      panelClassName="lg:h-[680px]"
+      title={
+        sessionType === "revisao" ? "Registrar revisão" : "Registrar estudo"
+      }
+      subtitle={
+        sessionType === "revisao"
+          ? `Ajusta a próxima revisão conforme seu acerto (${activeExam.board}) e atualiza o desempenho.`
+          : `Atualiza o ciclo, o calendário e o desempenho (${activeExam.board}). Marque "Concluí a teoria" para iniciar as revisões.`
+      }
+    >
+      <form
+        onSubmit={handleSubmit}
+        className="flex-1 overflow-y-auto flex flex-col"
+      >
               {/* Wide 2-Column Horizontal Workspace */}
               <div className="p-8 grid grid-cols-1 lg:grid-cols-12 gap-8 flex-1 min-h-0 overflow-y-auto">
                 {/* Left Column: Assunto, Tipo, Data & Tempo */}
@@ -471,10 +440,7 @@ export function LogStudyModal() {
                   </TactileButton>
                 </div>
               </div>
-            </form>
-          </motion.div>
-        </div>
-      )}
-    </AnimatePresence>
+      </form>
+    </ModalShell>
   );
 }

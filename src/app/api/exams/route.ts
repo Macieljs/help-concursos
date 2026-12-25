@@ -1,24 +1,9 @@
 import { NextRequest, NextResponse } from "next/server";
 import { createExam, getBootstrapData } from "@/db/repository";
+import { MAX_CSV_BYTES } from "@/lib/csv";
 import { formatServerError } from "@/lib/errors";
 
 export const dynamic = "force-dynamic";
-
-const MAX_CSV_BYTES = 2 * 1024 * 1024;
-
-export async function GET() {
-  try {
-    const data = await getBootstrapData();
-    return NextResponse.json({ exams: data.exams });
-  } catch (error) {
-    console.error("GET /api/exams error:", error);
-    const { message, status } = formatServerError(
-      error,
-      "Não foi possível listar os concursos."
-    );
-    return NextResponse.json({ error: message }, { status });
-  }
-}
 
 export async function POST(req: NextRequest) {
   try {

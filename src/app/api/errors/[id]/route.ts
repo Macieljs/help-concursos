@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { deleteErrorNote, updateErrorNote } from "@/db/repository";
-import { formatServerError } from "@/lib/errors";
+import { formatServerError, validateErrorImageData } from "@/lib/errors";
 
 export const dynamic = "force-dynamic";
 
@@ -11,13 +11,12 @@ export async function PATCH(
   try {
     const { id } = await context.params;
     const body = await req.json();
-    if (typeof body.imageData === "string" && body.imageData.trim()) {
-      if (!body.imageData.startsWith("data:image/") || body.imageData.length > 600_000) {
-        return NextResponse.json(
-          { error: "Imagem inválida ou acima do limite permitido." },
-          { status: 400 }
-        );
+    if (body.imageData !== undefined && body.imageData !== null) {
+      const img = validateErrorImageData(body.imageData);
+      if (img.error) {
+        return NextResponse.json({ error: img.error }, { status: img.status ?? 400 });
       }
+      body.imageData = img.imageData;
     }
     const updated = await updateErrorNote(id, body);
     if (!updated) {

@@ -1,3 +1,5 @@
+import { escapeCSV } from "./csv";
+import { slugify, triggerDownload } from "./download";
 import { ERROR_CAUSE_LABELS, ErrorNoteWithContext } from "./types";
 
 interface ExportMeta {
@@ -13,24 +15,6 @@ function escapeHtml(text: string): string {
     .replace(/>/g, "&gt;")
     .replace(/"/g, "&quot;")
     .replace(/'/g, "&#39;");
-}
-
-function slugify(text: string): string {
-  return text
-    .toLowerCase()
-    .normalize("NFD")
-    .replace(/[\u0300-\u036f]/g, "")
-    .replace(/[^a-z0-9]+/g, "-")
-    .replace(/(^-|-$)/g, "");
-}
-
-function triggerDownload(blob: Blob, fileName: string) {
-  const url = URL.createObjectURL(blob);
-  const a = document.createElement("a");
-  a.href = url;
-  a.download = fileName;
-  a.click();
-  setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
 
 function groupByDiscipline(notes: ErrorNoteWithContext[]) {
@@ -337,14 +321,6 @@ export function exportErrorsToMarkdown(
   triggerDownload(blob, `help-concursos-erros-${slug}-${dateStr}.md`);
 }
 
-function escapeCsvCell(val: string): string {
-  const s = val.replace(/\r?\n/g, "<br>");
-  if (s.includes(",") || s.includes('"') || s.includes(";")) {
-    return `"${s.replace(/"/g, '""')}"`;
-  }
-  return s;
-}
-
 /**
  * Exports 3-column CSV (Frente, Verso, Tags) ready for direct Anki flashcard import.
  */
@@ -361,8 +337,8 @@ export function exportErrorsToAnkiCSV(
       n.questionSummary,
       n.questionUrl ? `Ref: ${n.questionUrl}` : "",
     ].filter(Boolean);
-    const front = frontParts.join("\n");
-    const back = n.correction;
+    const front = frontParts.join("\n").replace(/\r?\n/g, "<br>");
+    const back = n.correction.replace(/\r?\n/g, "<br>");
     const tags = [
       slugify(n.topicDiscipline),
       slugify(n.cause),
@@ -371,9 +347,7 @@ export function exportErrorsToAnkiCSV(
       .filter(Boolean)
       .join(" ");
 
-    rows.push(
-      [escapeCsvCell(front), escapeCsvCell(back), escapeCsvCell(tags)].join(",")
-    );
+    rows.push([escapeCSV(front), escapeCSV(back), escapeCSV(tags)].join(","));
   }
 
   const blob = new Blob(["\ufeff", rows.join("\n")], {

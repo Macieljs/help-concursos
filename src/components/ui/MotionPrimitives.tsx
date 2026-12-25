@@ -2,7 +2,7 @@
 
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import { AnimatePresence, HTMLMotionProps, motion } from "framer-motion";
-import { Check, ChevronDown, Search } from "lucide-react";
+import { Check, ChevronDown, Search, X } from "lucide-react";
 import { clsx } from "clsx";
 import { Topic } from "@/lib/types";
 
@@ -27,7 +27,7 @@ interface TactileButtonProps extends Omit<HTMLMotionProps<"button">, "ref"> {
     | "danger"
     | "onDark"
     | "onDarkGhost";
-  size?: "xs" | "sm" | "md" | "lg";
+  size?: "xs" | "sm" | "md";
 }
 
 export function TactileButton({
@@ -59,7 +59,6 @@ export function TactileButton({
     xs: "h-8 px-3 text-[13px] gap-1.5 rounded-lg",
     sm: "h-9 px-3.5 text-[13.5px] gap-1.5 rounded-xl",
     md: "h-10 px-4 text-[14.5px] gap-2 rounded-xl",
-    lg: "h-11 px-5 text-[15px] gap-2 rounded-xl",
   };
 
   return (
@@ -81,38 +80,89 @@ export function TactileButton({
   );
 }
 
-interface SurfaceProps extends Omit<HTMLMotionProps<"div">, "ref"> {
-  tone?: "white" | "soft" | "accent";
-  padding?: "none" | "sm" | "md" | "lg";
-}
-
-export function NotionCard({
-  tone = "white",
-  padding = "md",
-  className,
+export function ModalShell({
+  open,
+  onClose,
+  title,
+  subtitle,
+  headerTop,
+  ariaLabel,
+  maxWidthClass = "max-w-3xl",
+  panelClassName,
+  zIndexClass = "z-[60]",
+  onPaste,
   children,
-  ...props
-}: SurfaceProps) {
-  const tones = {
-    white: "bg-white border border-[#E6E9F0] surface-elevated",
-    soft: "bg-[#F6F7F9] border border-transparent",
-    accent: "bg-[#EDF7F3] border border-[#C5E2D7] surface-elevated",
-  };
-
-  const paddings = {
-    none: "",
-    sm: "p-4",
-    md: "p-5",
-    lg: "p-6",
-  };
-
+}: {
+  open: boolean;
+  onClose: () => void;
+  title: string;
+  subtitle?: React.ReactNode;
+  headerTop?: React.ReactNode;
+  ariaLabel?: string;
+  maxWidthClass?: string;
+  panelClassName?: string;
+  zIndexClass?: string;
+  onPaste?: (e: React.ClipboardEvent) => void;
+  children: React.ReactNode;
+}) {
   return (
-    <motion.div
-      className={clsx("rounded-2xl", tones[tone], paddings[padding], className)}
-      {...props}
-    >
-      {children}
-    </motion.div>
+    <AnimatePresence>
+      {open && (
+        <div
+          onPaste={onPaste}
+          className={clsx(
+            "fixed inset-0 flex items-center justify-center p-4 sm:p-6",
+            zIndexClass
+          )}
+        >
+          <motion.div
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+            transition={TRANSITION_FAST}
+            onClick={onClose}
+            className="fixed inset-0 bg-[#1B2230]/55 backdrop-blur-[4px]"
+          />
+
+          <motion.div
+            role="dialog"
+            aria-modal="true"
+            aria-label={ariaLabel ?? title}
+            initial={{ opacity: 0, y: 12, scale: 0.985 }}
+            animate={{ opacity: 1, y: 0, scale: 1 }}
+            exit={{ opacity: 0, y: 8, scale: 0.99 }}
+            transition={{ duration: 0.22, ease: EASE_CALM }}
+            className={clsx(
+              "relative z-10 w-full bg-white rounded-2xl border-2 border-[#164E3F]/65 ring-4 ring-[#1B2230]/10 shadow-[0_32px_90px_rgba(24,31,45,0.36),0_10px_28px_rgba(24,31,45,0.18)] max-h-[92vh] flex flex-col overflow-hidden",
+              maxWidthClass,
+              panelClassName
+            )}
+          >
+            <div className="px-7 py-4 border-b border-[#0F3D31] bg-[#164E3F] flex items-start justify-between gap-4">
+              <div className="space-y-1 min-w-0">
+                {headerTop}
+                <h2 className="text-[18px] font-bold text-white leading-snug">
+                  {title}
+                </h2>
+                {subtitle && (
+                  <p className="text-[13px] text-[#C8E4DA]">{subtitle}</p>
+                )}
+              </div>
+              <button
+                type="button"
+                onClick={onClose}
+                aria-label="Fechar"
+                className="p-2 rounded-xl text-[#C8E4DA] hover:text-white hover:bg-white/15 transition-colors cursor-pointer shrink-0"
+              >
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+
+            {children}
+          </motion.div>
+        </div>
+      )}
+    </AnimatePresence>
   );
 }
 
@@ -207,24 +257,18 @@ export function SegmentedControl<T extends string>({
   value,
   onChange,
   layoutId,
-  variant = "light",
   className,
 }: {
   options: SegmentedOption<T>[];
   value: T;
   onChange: (next: T) => void;
   layoutId: string;
-  variant?: "light" | "onDark";
   className?: string;
 }) {
-  const dark = variant === "onDark";
   return (
     <div
       className={clsx(
-        "inline-flex items-center p-1 rounded-xl gap-0.5",
-        dark
-          ? "bg-white/12 border border-white/20"
-          : "bg-[#F3F5F7] border border-[#E6E9F0]",
+        "inline-flex items-center p-1 rounded-xl gap-0.5 bg-[#F3F5F7] border border-[#E6E9F0]",
         className
       )}
     >
@@ -237,11 +281,7 @@ export function SegmentedControl<T extends string>({
             onClick={() => onChange(opt.value)}
             className={clsx(
               "relative px-3.5 py-2 text-[13.5px] font-medium rounded-lg transition-colors duration-150 cursor-pointer select-none",
-              dark
-                ? active
-                  ? "text-[#164E3F]"
-                  : "text-[#D7EDE5] hover:text-white"
-                : active
+              active
                 ? "text-[#144A3C]"
                 : "text-[#556070] hover:text-[#1F2937]"
             )}
@@ -250,10 +290,7 @@ export function SegmentedControl<T extends string>({
               <motion.span
                 layoutId={layoutId}
                 transition={{ duration: 0.22, ease: EASE_CALM }}
-                className={clsx(
-                  "absolute inset-0 bg-white rounded-lg shadow-[0_1px_3px_rgba(22,78,63,0.12)]",
-                  !dark && "border border-[#DCE6E2]"
-                )}
+                className="absolute inset-0 bg-white rounded-lg shadow-[0_1px_3px_rgba(22,78,63,0.12)] border border-[#DCE6E2]"
               />
             )}
             <span className="relative z-10">{opt.label}</span>

@@ -164,14 +164,6 @@ export interface CreateTopicInput {
   strategyNotes?: string;
 }
 
-export const WAVE_OPTIONS = [
-  "Fixa (Toda Semana)",
-  "Onda 1 - Base (Sem 1-5)",
-  "Onda 2 - Núcleo (Sem 6-10)",
-  "Onda 3 - Cauda (Sem 11-14)",
-  "Todas as Ondas",
-] as const;
-
 export const REVIEW_STAGE_META: Record<
   ReviewStage,
   { label: string; short: string; days: number | null }

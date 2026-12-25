@@ -1,15 +1,11 @@
 "use client";
 
 import React, { useEffect, useRef, useState } from "react";
-import { AnimatePresence, motion } from "framer-motion";
-import { X, Upload, Download, AlertCircle, FileSpreadsheet } from "lucide-react";
+import { Upload, Download, AlertCircle, FileSpreadsheet } from "lucide-react";
 import { useStudy } from "./StudyProvider";
-import { getCSVTemplate, parseTopicsFromCSV } from "@/lib/csv";
-import {
-  EASE_CALM,
-  TactileButton,
-  TRANSITION_FAST,
-} from "./ui/MotionPrimitives";
+import { MAX_CSV_BYTES, parseTopicsFromCSV } from "@/lib/csv";
+import { downloadCSVTemplate } from "@/lib/download";
+import { ModalShell, TactileButton } from "./ui/MotionPrimitives";
 
 export function NewExamModal() {
   const {
@@ -52,14 +48,7 @@ export function NewExamModal() {
   }, [examModalOpen, editingExam]);
 
   function handleDownloadTemplate() {
-    const csv = getCSVTemplate();
-    const blob = new Blob([csv], { type: "text/csv;charset=utf-8;" });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement("a");
-    a.href = url;
-    a.download = "modelo-edital-help-concursos.csv";
-    a.click();
-    URL.revokeObjectURL(url);
+    downloadCSVTemplate();
     notify("Modelo CSV baixado!", "info");
   }
 
@@ -68,7 +57,7 @@ export function NewExamModal() {
     if (!file) return;
     setFormError(null);
     try {
-      if (file.size > 2 * 1024 * 1024) {
+      if (file.size > MAX_CSV_BYTES) {
         setFormError("O arquivo CSV excede o limite de 2MB.");
         return;
       }
@@ -129,50 +118,21 @@ export function NewExamModal() {
   }
 
   return (
-    <AnimatePresence>
-      {examModalOpen && (
-        <div className="fixed inset-0 z-[60] flex items-center justify-center p-4 sm:p-6">
-          <motion.div
-            initial={{ opacity: 0 }}
-            animate={{ opacity: 1 }}
-            exit={{ opacity: 0 }}
-            transition={TRANSITION_FAST}
-            onClick={closeExamModal}
-            className="fixed inset-0 bg-[#1B2230]/55 backdrop-blur-[4px]"
-          />
-
-          <motion.div
-            initial={{ opacity: 0, y: 12, scale: 0.985 }}
-            animate={{ opacity: 1, y: 0, scale: 1 }}
-            exit={{ opacity: 0, y: 8, scale: 0.99 }}
-            transition={{ duration: 0.22, ease: EASE_CALM }}
-            className="relative z-10 w-full max-w-3xl bg-white rounded-2xl border-2 border-[#164E3F]/65 ring-4 ring-[#1B2230]/10 shadow-[0_32px_90px_rgba(24,31,45,0.36),0_10px_28px_rgba(24,31,45,0.18)] max-h-[92vh] flex flex-col overflow-hidden"
-          >
-            <div className="px-7 py-4 border-b border-[#0F3D31] bg-[#164E3F] flex items-center justify-between gap-4">
-              <div>
-                <h2 className="text-[18px] font-bold text-white">
-                  {isEditing ? "Editar concurso" : "Novo concurso"}
-                </h2>
-                <p className="text-[13px] text-[#C8E4DA]">
-                  {isEditing
-                    ? "Atualize o nome, a banca organizadora ou a data prevista da prova."
-                    : "Cada concurso tem seu próprio edital, ciclo de estudos, revisões, calendário e caderno de erros."}
-                </p>
-              </div>
-              <button
-                type="button"
-                onClick={closeExamModal}
-                aria-label="Fechar"
-                className="p-2 rounded-xl text-[#C8E4DA] hover:text-white hover:bg-white/15 cursor-pointer"
-              >
-                <X className="w-5 h-5" />
-              </button>
-            </div>
-
-            <form
-              onSubmit={handleSubmit}
-              className="flex-1 overflow-y-auto flex flex-col"
-            >
+    <ModalShell
+      open={examModalOpen}
+      onClose={closeExamModal}
+      maxWidthClass="max-w-3xl"
+      title={isEditing ? "Editar concurso" : "Novo concurso"}
+      subtitle={
+        isEditing
+          ? "Atualize o nome, a banca organizadora ou a data prevista da prova."
+          : "Cada concurso tem seu próprio edital, ciclo de estudos, revisões, calendário e caderno de erros."
+      }
+    >
+      <form
+        onSubmit={handleSubmit}
+        className="flex-1 overflow-y-auto flex flex-col"
+      >
               <div className="p-7 grid grid-cols-1 lg:grid-cols-12 gap-7">
                 {/* Left: Exam Metadata */}
                 <div className="lg:col-span-6 space-y-4">
@@ -316,10 +276,7 @@ export function NewExamModal() {
                     : "Criar concurso"}
                 </TactileButton>
               </div>
-            </form>
-          </motion.div>
-        </div>
-      )}
-    </AnimatePresence>
+      </form>
+    </ModalShell>
   );
 }

@@ -1,22 +1,8 @@
 import { NextRequest, NextResponse } from "next/server";
-import { createStudySession, getBootstrapData } from "@/db/repository";
+import { createStudySession } from "@/db/repository";
 import { formatServerError } from "@/lib/errors";
 
 export const dynamic = "force-dynamic";
-
-export async function GET() {
-  try {
-    const data = await getBootstrapData();
-    return NextResponse.json({ sessions: data.sessions });
-  } catch (error) {
-    console.error("GET /api/sessions error:", error);
-    const { message, status } = formatServerError(
-      error,
-      "Não foi possível listar as sessões."
-    );
-    return NextResponse.json({ error: message }, { status });
-  }
-}
 
 export async function POST(req: NextRequest) {
   try {

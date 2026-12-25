@@ -153,10 +153,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
             </button>
 
             <Link href="/" className="flex items-center gap-2.5 group shrink-0">
-              <BrandLogo
-                variant="onDark"
-                className="w-8 h-8 transition-transform duration-150 group-hover:scale-[1.06]"
-              />
+              <BrandLogo className="w-8 h-8 transition-transform duration-150 group-hover:scale-[1.06]" />
               <span className="text-[17px] font-bold tracking-[-0.015em] text-white">
                 Help Concursos
               </span>
@@ -250,7 +247,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                   onClick={() => setMenuOpen(false)}
                   className="flex items-center gap-2.5"
                 >
-                  <BrandLogo variant="onDark" className="w-8 h-8 shrink-0" />
+                  <BrandLogo className="w-8 h-8 shrink-0" />
                   <span className="text-[16.5px] font-bold tracking-[-0.015em] text-white">
                     Help Concursos
                   </span>

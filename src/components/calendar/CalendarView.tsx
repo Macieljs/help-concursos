@@ -12,7 +12,7 @@ import { clsx } from "clsx";
 import { useStudy } from "../StudyProvider";
 import {
   addDays,
-  buildFlexibleCycle,
+  buildDisciplineCycle,
   formatHours,
   formatMinutes,
   formatShortDateBR,
@@ -76,7 +76,7 @@ export function CalendarView() {
   }, [topics]);
 
   const cycleQueue = useMemo(
-    () => buildFlexibleCycle(topics, settings, sessions),
+    () => buildDisciplineCycle(topics, sessions, settings).blocks.map((b) => b.topic),
     [topics, settings, sessions]
   );
 
