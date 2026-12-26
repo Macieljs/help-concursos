@@ -9,8 +9,11 @@ import {
   Check,
   Bookmark,
   BarChart3,
+  Play,
+  Pause,
 } from "lucide-react";
 import { useStudy } from "../StudyProvider";
+import { formatClock, useTimer } from "../TimerProvider";
 import {
   buildDisciplineCycle,
   diffDays,
@@ -40,6 +43,7 @@ export function DashboardView() {
     patchTopic,
     notify,
   } = useStudy();
+  const timer = useTimer();
 
   const todayKey = toDateKey();
 
@@ -197,6 +201,28 @@ export function DashboardView() {
                 >
                   <Plus className="w-4 h-4 shrink-0" />
                   Registrar ({formatMinutes(settings.defaultBlockMinutes)})
+                </TactileButton>
+                <TactileButton
+                  variant="onDarkGhost"
+                  size="md"
+                  onClick={() => timer.startForTopic(nextTopic)}
+                  className="whitespace-nowrap"
+                >
+                  {timer.running &&
+                  !timer.isDifferentExam &&
+                  timer.topicId === nextTopic.id ? (
+                    <>
+                      <Pause className="w-4 h-4 shrink-0" />
+                      <span className="font-mono tabular-nums">
+                        {formatClock(timer.displaySec)}
+                      </span>
+                    </>
+                  ) : (
+                    <>
+                      <Play className="w-4 h-4 shrink-0" />
+                      Cronometrar
+                    </>
+                  )}
                 </TactileButton>
                 <TactileButton
                   variant="onDarkGhost"

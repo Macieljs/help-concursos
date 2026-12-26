@@ -1,9 +1,10 @@
 "use client";
 
-import React, { useEffect, useMemo, useState } from "react";
-import { AlertCircle, AlertTriangle } from "lucide-react";
+import React, { useEffect, useMemo, useRef, useState } from "react";
+import { AlertCircle, AlertTriangle, Pause, Timer } from "lucide-react";
 import { clsx } from "clsx";
 import { useStudy } from "./StudyProvider";
+import { formatClock, useTimer } from "./TimerProvider";
 import { SessionType } from "@/lib/types";
 import { buildDisciplineCycle, toDateKey } from "@/lib/study-engine";
 import {
@@ -38,6 +39,9 @@ export function LogStudyModal() {
     closeLogModal,
     logSession,
   } = useStudy();
+  const timer = useTimer();
+  const timerRef = useRef(timer);
+  timerRef.current = timer;
 
   const activeTopics = useMemo(
     () => topics.filter((t) => t.status !== "Descartada"),
@@ -60,15 +64,30 @@ export function LogStudyModal() {
   const [notes, setNotes] = useState("");
   const [markTheoryCompleted, setMarkTheoryCompleted] = useState(false);
   const [rotateInCycle, setRotateInCycle] = useState(false);
+  const [resetTimerOnSave, setResetTimerOnSave] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [formError, setFormError] = useState<string | null>(null);
 
   useEffect(() => {
     if (!logModalOpen) return;
+    const today = toDateKey();
     const initialTopicId = logPreset.topicId || nextInCycle?.id || "";
+    const initialDate = logPreset.studyDate || today;
     const initialTopic = topics.find((t) => t.id === initialTopicId);
+    const t = timerRef.current;
+    const hasTimerSession =
+      t.phase === "focus" &&
+      (Boolean(logPreset.fromTimer && t.elapsedSec > 0) ||
+        t.running ||
+        t.elapsedSec >= 60);
+    const sameTimerTarget =
+      !t.isDifferentExam &&
+      Boolean(t.topicId) &&
+      t.topicId === initialTopicId &&
+      initialDate === today;
+
     setTopicId(initialTopicId);
-    setStudyDate(logPreset.studyDate || toDateKey());
+    setStudyDate(initialDate);
     setDurationMinutes(
       logPreset.durationMinutes || settings.defaultBlockMinutes || 90
     );
@@ -80,6 +99,9 @@ export function LogStudyModal() {
     setNotes("");
     setMarkTheoryCompleted(false);
     setRotateInCycle(false);
+    setResetTimerOnSave(
+      hasTimerSession && (Boolean(logPreset.fromTimer) || sameTimerTarget)
+    );
     setFormError(null);
   }, [logModalOpen, logPreset, nextInCycle, settings.defaultBlockMinutes, topics]);
 
@@ -103,6 +125,18 @@ export function LogStudyModal() {
     qDoneNum > 0 && !invalidQuestions
       ? Math.round((qCorrectNum / qDoneNum) * 100)
       : null;
+
+  const showTimerBanner =
+    timer.phase === "focus" &&
+    (Boolean(logPreset.fromTimer && timer.elapsedSec > 0) ||
+      timer.running ||
+      timer.elapsedSec >= 60);
+  const timerMins = timer.elapsedMinutes;
+  const timeDiffers = Math.abs(durationMinutes - timerMins) >= 1;
+  const topicDiffers =
+    !timer.isDifferentExam && Boolean(timer.topicId) && timer.topicId !== topicId;
+  const hasTimerMismatch =
+    timer.running || timeDiffers || topicDiffers || timer.isDifferentExam;
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
@@ -139,6 +173,9 @@ export function LogStudyModal() {
         advanceReview: sessionType === "revisao",
         rotateInCycle,
       });
+      if (resetTimerOnSave && showTimerBanner) {
+        timer.reset();
+      }
       closeLogModal();
     } catch (err) {
       setFormError(
@@ -168,6 +205,117 @@ export function LogStudyModal() {
         onSubmit={handleSubmit}
         className="flex-1 min-h-0 overflow-hidden flex flex-col"
       >
+              {/* Active Timer Awareness & Conflict Bar (Rule 1 + Rule 2) */}
+              {showTimerBanner && (
+                <div className="px-4 sm:px-7 lg:px-8 pt-3.5 sm:pt-4 shrink-0">
+                  <div
+                    role="status"
+                    className={clsx(
+                      "px-3.5 py-2.5 rounded-xl border flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 text-[12.5px]",
+                      hasTimerMismatch
+                        ? "bg-[#FDF8EE] border-[#F1DFC2] text-[#7A541D]"
+                        : "bg-[#EDF7F3] border-[#C5E2D7] text-[#144A3C]"
+                    )}
+                  >
+                    <div className="flex items-start gap-2 min-w-0">
+                      {hasTimerMismatch ? (
+                        <AlertTriangle className="w-4 h-4 shrink-0 mt-0.5" />
+                      ) : (
+                        <Timer className="w-4 h-4 shrink-0 mt-0.5" />
+                      )}
+                      <div className="min-w-0 space-y-0.5 leading-snug">
+                        <div className="font-semibold">
+                          {timer.isDifferentExam ? (
+                            <>
+                              Cronômetro ativo em outro concurso (
+                              {timer.examName}) com{" "}
+                              <span className="font-mono tabular-nums">
+                                {formatClock(timer.elapsedSec)}
+                              </span>
+                            </>
+                          ) : timer.running ? (
+                            <>
+                              Cronômetro rodando agora:{" "}
+                              <span className="font-mono tabular-nums">
+                                {formatClock(timer.elapsedSec)}
+                              </span>{" "}
+                              ({timerMins} min)
+                              {timer.topicCode ? ` em ${timer.topicCode}` : ""}
+                            </>
+                          ) : (
+                            <>
+                              Cronômetro pausado em{" "}
+                              <span className="font-mono tabular-nums">
+                                {formatClock(timer.elapsedSec)}
+                              </span>{" "}
+                              ({timerMins} min)
+                              {timer.topicCode ? ` em ${timer.topicCode}` : ""}
+                            </>
+                          )}
+                        </div>
+                        <div className="text-[11.5px] opacity-90">
+                          {timer.isDifferentExam
+                            ? "Mantenha desmarcado se não quiser zerar a sessão do outro concurso."
+                            : timeDiffers
+                            ? `O tempo no formulário (${durationMinutes} min) difere do cronômetro (${timerMins} min).`
+                            : topicDiffers
+                            ? `O assunto escolhido difere do cronômetro (${timer.topicCode}).`
+                            : "Se fechar sem salvar, o tempo continua pausado no cronômetro."}
+                        </div>
+                      </div>
+                    </div>
+
+                    <div className="flex flex-wrap items-center gap-2 shrink-0">
+                      {!timer.isDifferentExam && (timeDiffers || topicDiffers) && (
+                        <TactileButton
+                          type="button"
+                          variant="secondary"
+                          size="xs"
+                          onClick={() => {
+                            setDurationMinutes(timerMins);
+                            if (topicDiffers && timer.topicId) {
+                              handleSelectTopic(timer.topicId);
+                            }
+                            setResetTimerOnSave(true);
+                          }}
+                        >
+                          Usar {timerMins} min
+                          {topicDiffers && timer.topicCode
+                            ? ` (${timer.topicCode})`
+                            : ""}
+                        </TactileButton>
+                      )}
+                      {timer.running && (
+                        <TactileButton
+                          type="button"
+                          variant="secondary"
+                          size="xs"
+                          onClick={() => timer.pause()}
+                        >
+                          <Pause className="w-3 h-3" />
+                          Pausar
+                        </TactileButton>
+                      )}
+                      <label className="inline-flex items-center gap-1.5 text-xs font-semibold cursor-pointer select-none pl-1">
+                        <input
+                          type="checkbox"
+                          checked={resetTimerOnSave}
+                          onChange={(e) =>
+                            setResetTimerOnSave(e.target.checked)
+                          }
+                          className="accent-[#164E3F] w-3.5 h-3.5 rounded cursor-pointer"
+                        />
+                        <span>
+                          {timer.running
+                            ? "Encerrar e zerar ao salvar"
+                            : "Zerar ao salvar"}
+                        </span>
+                      </label>
+                    </div>
+                  </div>
+                </div>
+              )}
+
               {/* Wide 2-Column Horizontal Workspace */}
               <div className="p-4 sm:p-7 lg:p-8 grid grid-cols-1 lg:grid-cols-12 gap-5 sm:gap-7 lg:gap-8 flex-1 min-h-0 overflow-y-auto">
                 {/* Left Column: Assunto, Tipo, Data & Tempo */}

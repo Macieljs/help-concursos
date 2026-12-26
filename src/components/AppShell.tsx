@@ -27,6 +27,7 @@ import { NewExamModal } from "./NewExamModal";
 import { ExamSwitcher } from "./ExamSwitcher";
 import { TopicDrawer } from "./TopicDrawer";
 import { StudyTimer } from "./StudyTimer";
+import { TimerProvider } from "./TimerProvider";
 import { ThemeToggle } from "./ThemeToggle";
 import { BrandLogo } from "./ui/BrandLogo";
 import {
@@ -139,6 +140,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   const isMoreRouteActive = !MOBILE_BOTTOM_NAV_HREFS.has(currentNav.href);
 
   return (
+    <TimerProvider>
     <div
       data-app-shell="true"
       className="min-h-[100dvh] flex flex-col bg-white text-[#2B3445]"
@@ -458,5 +460,6 @@ export function AppShell({ children }: { children: React.ReactNode }) {
       <NewExamModal />
       <TopicDrawer />
     </div>
+    </TimerProvider>
   );
 }

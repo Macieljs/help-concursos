@@ -42,6 +42,7 @@ interface QuickLogPreset {
   studyDate?: string;
   sessionType?: SessionType;
   durationMinutes?: number;
+  fromTimer?: boolean;
 }
 
 export type ToastKind = "success" | "warning" | "error" | "info";
