@@ -432,7 +432,7 @@ export function TopicCombobox({
             animate={{ opacity: 1, y: 0 }}
             exit={{ opacity: 0, y: -4 }}
             transition={TRANSITION_FAST}
-            className="absolute left-0 right-0 mt-1.5 z-50 bg-white border border-[#DCE2EA] rounded-2xl shadow-[0_14px_36px_rgba(31,41,55,0.14)] overflow-hidden"
+            className="relative sm:absolute left-0 right-0 mt-1.5 z-50 bg-white border border-[#DCE2EA] rounded-2xl shadow-[0_14px_36px_rgba(31,41,55,0.14)] overflow-hidden"
           >
             <div className="p-2 border-b border-[#E6E9F0]">
               <div className="relative">

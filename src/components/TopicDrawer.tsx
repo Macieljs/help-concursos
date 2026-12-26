@@ -68,6 +68,7 @@ export function TopicDrawer() {
 
   const [status, setStatus] = useState<TopicStatus>("A Estudar");
   const [priority, setPriority] = useState<number>(1);
+  const [estimatedHours, setEstimatedHours] = useState("0");
   const [professor, setProfessor] = useState("");
   const [progressBookmark, setProgressBookmark] = useState("");
   const [strategyNotes, setStrategyNotes] = useState("");
@@ -78,6 +79,7 @@ export function TopicDrawer() {
     if (!topic) return;
     setStatus(topic.status);
     setPriority(topic.priority);
+    setEstimatedHours(String(topic.estimatedHours));
     setProfessor(topic.professor);
     setProgressBookmark(topic.progressBookmark || "");
     setStrategyNotes(topic.strategyNotes);
@@ -88,9 +90,11 @@ export function TopicDrawer() {
     if (!topic) return;
     setSaving(true);
     try {
+      const parsedHours = Number.parseFloat(estimatedHours.replace(",", "."));
       await patchTopic(topic.id, {
         status,
         priority,
+        estimatedHours: Number.isFinite(parsedHours) ? Math.max(0, parsedHours) : topic.estimatedHours,
         professor,
         progressBookmark,
         strategyNotes,
@@ -382,7 +386,7 @@ export function TopicDrawer() {
                 {/* Right Column: Topic Metadata & Session History */}
                 <div className="lg:col-span-6 space-y-5">
                   <div className="p-4 sm:p-5 rounded-2xl bg-[#F8F9FB] border border-[#E6E9EF] space-y-4">
-                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+                    <div className="grid grid-cols-1 sm:grid-cols-3 gap-3.5">
                       <div>
                         <label className="text-[12.5px] font-semibold text-[#2B3445]">
                           Status
@@ -414,6 +418,19 @@ export function TopicDrawer() {
                           <option value={4}>4 - Baixa</option>
                           <option value={0}>0 - Ignorar</option>
                         </select>
+                      </div>
+                      <div>
+                        <label className="text-[12.5px] font-semibold text-[#2B3445]">
+                          Horas estimadas
+                        </label>
+                        <input
+                          type="number"
+                          step="0.5"
+                          min="0"
+                          value={estimatedHours}
+                          onChange={(e) => setEstimatedHours(e.target.value)}
+                          className="mt-1.5 w-full px-3 py-2.5 text-[13.5px] font-mono tabular-nums bg-white border border-[#DCE1EA] rounded-xl focus:outline-none focus:border-[#164E3F]"
+                        />
                       </div>
                     </div>
 
