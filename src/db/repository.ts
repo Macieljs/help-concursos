@@ -36,6 +36,7 @@ import {
   StudySettings,
   Topic,
   TopicStatus,
+  UpdateSessionInput,
 } from "@/lib/types";
 
 interface LocalStore {
@@ -815,18 +816,263 @@ function revertSessionTotals(
   topic: Pick<Topic, "studiedHours" | "questionsDone" | "questionsCorrect" | "pagesRead">,
   session: Pick<StudySession, "durationMinutes" | "questionsDone" | "questionsCorrect" | "pagesRead">
 ) {
+  const questionsDone = Math.max(0, topic.questionsDone - session.questionsDone);
   return {
     studiedHours: Math.max(
       0,
       Math.round((topic.studiedHours - session.durationMinutes / 60) * 100) / 100
     ),
-    questionsDone: Math.max(0, topic.questionsDone - session.questionsDone),
-    questionsCorrect: Math.max(
-      0,
-      topic.questionsCorrect - session.questionsCorrect
+    questionsDone,
+    questionsCorrect: Math.min(
+      questionsDone,
+      Math.max(0, topic.questionsCorrect - session.questionsCorrect)
     ),
     pagesRead: Math.max(0, topic.pagesRead - session.pagesRead),
   };
+}
+
+function buildUpdatedSession(
+  prev: StudySession,
+  patch: UpdateSessionInput
+): StudySession {
+  const durationMinutes =
+    patch.durationMinutes !== undefined
+      ? Math.max(1, Math.min(720, Math.round(Number(patch.durationMinutes) || 0)))
+      : prev.durationMinutes;
+  const questionsDone =
+    patch.questionsDone !== undefined
+      ? Math.max(0, Math.round(Number(patch.questionsDone) || 0))
+      : prev.questionsDone;
+  const questionsCorrect =
+    patch.questionsCorrect !== undefined
+      ? Math.max(0, Math.round(Number(patch.questionsCorrect) || 0))
+      : prev.questionsCorrect;
+  if (questionsCorrect > questionsDone) {
+    throw new Error(
+      "O número de acertos não pode ser maior que o de questões feitas."
+    );
+  }
+  const pagesRead =
+    patch.pagesRead !== undefined
+      ? Math.max(0, Math.round(Number(patch.pagesRead) || 0))
+      : prev.pagesRead;
+
+  return {
+    ...prev,
+    topicId:
+      patch.topicId !== undefined && patch.topicId.trim()
+        ? patch.topicId.trim()
+        : prev.topicId,
+    studyDate: patch.studyDate !== undefined ? patch.studyDate : prev.studyDate,
+    durationMinutes,
+    sessionType:
+      patch.sessionType !== undefined ? patch.sessionType : prev.sessionType,
+    questionsDone,
+    questionsCorrect,
+    pagesRead,
+    notes: patch.notes !== undefined ? patch.notes.trim() : prev.notes,
+  };
+}
+
+function applySessionEditToTopic(
+  topic: Topic,
+  prev: StudySession,
+  next: StudySession,
+  progressBookmark?: string
+): Topic {
+  const questionsDone = Math.max(
+    0,
+    topic.questionsDone + (next.questionsDone - prev.questionsDone)
+  );
+  const questionsCorrect = Math.min(
+    questionsDone,
+    Math.max(
+      0,
+      topic.questionsCorrect + (next.questionsCorrect - prev.questionsCorrect)
+    )
+  );
+  const rawPages = Math.max(
+    0,
+    topic.pagesRead + (next.pagesRead - prev.pagesRead)
+  );
+  return {
+    ...topic,
+    studiedHours: Math.max(
+      0,
+      Math.round(
+        (topic.studiedHours +
+          (next.durationMinutes - prev.durationMinutes) / 60) *
+          100
+      ) / 100
+    ),
+    questionsDone,
+    questionsCorrect,
+    pagesRead: topic.pages > 0 ? Math.min(topic.pages, rawPages) : rawPages,
+    progressBookmark:
+      progressBookmark !== undefined
+        ? progressBookmark.trim()
+        : topic.progressBookmark,
+  };
+}
+
+function applySessionMoveToTargetTopic(
+  topic: Topic,
+  next: StudySession,
+  progressBookmark?: string
+): Topic {
+  const questionsDone = topic.questionsDone + next.questionsDone;
+  const questionsCorrect = Math.min(
+    questionsDone,
+    topic.questionsCorrect + next.questionsCorrect
+  );
+  const rawPages = topic.pagesRead + next.pagesRead;
+  return {
+    ...topic,
+    studiedHours:
+      Math.round((topic.studiedHours + next.durationMinutes / 60) * 100) / 100,
+    questionsDone,
+    questionsCorrect,
+    pagesRead: topic.pages > 0 ? Math.min(topic.pages, rawPages) : rawPages,
+    progressBookmark:
+      progressBookmark !== undefined
+        ? progressBookmark.trim()
+        : topic.progressBookmark,
+    status: topic.status === "A Estudar" ? "Em Andamento" : topic.status,
+    lastStudiedAt:
+      !topic.lastStudiedAt || next.studiedAt > topic.lastStudiedAt
+        ? next.studiedAt
+        : topic.lastStudiedAt,
+  };
+}
+
+export async function updateStudySession(
+  id: string,
+  patch: UpdateSessionInput
+): Promise<{ session: StudySession; topics: Topic[] } | null> {
+  if (!hasDatabaseUrl()) {
+    const store = await readLocalStore();
+    const sIdx = store.sessions.findIndex((s) => s.id === id);
+    if (sIdx === -1) return null;
+    const prev = store.sessions[sIdx];
+    const next = buildUpdatedSession(prev, patch);
+    const updatedTopics: Topic[] = [];
+
+    if (next.topicId === prev.topicId) {
+      const tIdx = store.topics.findIndex((t) => t.id === prev.topicId);
+      if (tIdx !== -1) {
+        const updatedTopic = applySessionEditToTopic(
+          store.topics[tIdx],
+          prev,
+          next,
+          patch.progressBookmark
+        );
+        store.topics[tIdx] = updatedTopic;
+        updatedTopics.push(updatedTopic);
+      }
+    } else {
+      const targetIdx = store.topics.findIndex((t) => t.id === next.topicId);
+      if (targetIdx === -1 || store.topics[targetIdx].examId !== prev.examId) {
+        throw new Error("Assunto não encontrado.");
+      }
+      const oldIdx = store.topics.findIndex((t) => t.id === prev.topicId);
+      if (oldIdx !== -1) {
+        const revertedOld: Topic = {
+          ...store.topics[oldIdx],
+          ...revertSessionTotals(store.topics[oldIdx], prev),
+        };
+        store.topics[oldIdx] = revertedOld;
+        updatedTopics.push(revertedOld);
+      }
+      const movedTarget = applySessionMoveToTargetTopic(
+        store.topics[targetIdx],
+        next,
+        patch.progressBookmark
+      );
+      store.topics[targetIdx] = movedTarget;
+      updatedTopics.push(movedTarget);
+    }
+
+    store.sessions[sIdx] = next;
+    await writeLocalStore(store);
+    return { session: next, topics: updatedTopics };
+  }
+
+  await ensureNeonSeeded();
+  const db = getDb();
+  const rows = await db
+    .select()
+    .from(studySessionsTable)
+    .where(eq(studySessionsTable.id, id))
+    .limit(1);
+  if (!rows[0]) return null;
+  const prev = mapSessionRow(rows[0]);
+  const next = buildUpdatedSession(prev, patch);
+  const updatedTopics: Topic[] = [];
+
+  if (next.topicId === prev.topicId) {
+    const topicRows = await db
+      .select()
+      .from(topicsTable)
+      .where(eq(topicsTable.id, prev.topicId))
+      .limit(1);
+    if (topicRows[0]) {
+      const updatedTopic = applySessionEditToTopic(
+        mapTopicRow(topicRows[0]),
+        prev,
+        next,
+        patch.progressBookmark
+      );
+      await db
+        .update(topicsTable)
+        .set(updatedTopic)
+        .where(eq(topicsTable.id, updatedTopic.id));
+      updatedTopics.push(updatedTopic);
+    }
+  } else {
+    const [targetRows, oldRows] = await Promise.all([
+      db
+        .select()
+        .from(topicsTable)
+        .where(eq(topicsTable.id, next.topicId))
+        .limit(1),
+      db
+        .select()
+        .from(topicsTable)
+        .where(eq(topicsTable.id, prev.topicId))
+        .limit(1),
+    ]);
+    if (!targetRows[0] || targetRows[0].examId !== prev.examId) {
+      throw new Error("Assunto não encontrado.");
+    }
+    if (oldRows[0]) {
+      const revertedOld: Topic = {
+        ...mapTopicRow(oldRows[0]),
+        ...revertSessionTotals(oldRows[0], prev),
+      };
+      await db
+        .update(topicsTable)
+        .set(revertedOld)
+        .where(eq(topicsTable.id, revertedOld.id));
+      updatedTopics.push(revertedOld);
+    }
+    const movedTarget = applySessionMoveToTargetTopic(
+      mapTopicRow(targetRows[0]),
+      next,
+      patch.progressBookmark
+    );
+    await db
+      .update(topicsTable)
+      .set(movedTarget)
+      .where(eq(topicsTable.id, movedTarget.id));
+    updatedTopics.push(movedTarget);
+  }
+
+  await db
+    .update(studySessionsTable)
+    .set(next)
+    .where(eq(studySessionsTable.id, next.id));
+
+  return { session: next, topics: updatedTopics };
 }
 
 export async function deleteStudySession(id: string): Promise<boolean> {

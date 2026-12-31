@@ -394,6 +394,7 @@ export function TopicCombobox({
     <div ref={containerRef} className="relative">
       <button
         type="button"
+        aria-expanded={open}
         onClick={() => setOpen((o) => !o)}
         className={clsx(
           "w-full px-3.5 py-2.5 rounded-xl bg-white border text-left flex items-center justify-between gap-3 transition-all cursor-pointer",
