@@ -148,6 +148,18 @@ export interface CreateSessionInput {
   rotateInCycle?: boolean;
 }
 
+export interface UpdateSessionInput {
+  topicId?: string;
+  studyDate?: string; // YYYY-MM-DD
+  durationMinutes?: number;
+  sessionType?: SessionType;
+  questionsDone?: number;
+  questionsCorrect?: number;
+  pagesRead?: number;
+  notes?: string;
+  progressBookmark?: string;
+}
+
 export interface CreateTopicInput {
   examId?: string;
   code: string;

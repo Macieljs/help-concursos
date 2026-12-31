@@ -12,6 +12,8 @@ import {
   Coffee,
   AlertTriangle,
   ArrowRightLeft,
+  Pencil,
+  Clock,
 } from "lucide-react";
 import { clsx } from "clsx";
 import { useStudy } from "./StudyProvider";
@@ -21,7 +23,7 @@ import {
   TimerMode,
   useTimer,
 } from "./TimerProvider";
-import { formatShortDateBR } from "@/lib/study-engine";
+import { formatMinutes, formatShortDateBR } from "@/lib/study-engine";
 import {
   TactileButton,
   TopicCombobox,
@@ -32,6 +34,70 @@ type PendingAction =
   | { type: "reset" }
   | { type: "mode"; nextMode: TimerMode }
   | null;
+
+type TimeEditTab = "duration" | "startedAt";
+
+const IDLE_QUICK_ADDS = [
+  { label: "+15m", minutes: 15 },
+  { label: "+30m", minutes: 30 },
+  { label: "+45m", minutes: 45 },
+  { label: "+1h", minutes: 60 },
+];
+
+const PAUSED_QUICK_ADJUSTS = [
+  { label: "-15m", minutes: -15 },
+  { label: "-5m", minutes: -5 },
+  { label: "+5m", minutes: 5 },
+  { label: "+15m", minutes: 15 },
+];
+
+function formatTimeInputValue(date: Date): string {
+  return `${String(date.getHours()).padStart(2, "0")}:${String(
+    date.getMinutes()
+  ).padStart(2, "0")}`;
+}
+
+function computeElapsedFromStartTime(
+  timeStr: string,
+  now: Date = new Date()
+): { seconds: number | null; error: string | null } {
+  const match = /^(\d{1,2}):(\d{2})$/.exec(timeStr.trim());
+  if (!match) {
+    return { seconds: null, error: "Informe um horário válido (HH:MM)." };
+  }
+  const hh = Number(match[1]);
+  const mm = Number(match[2]);
+  if (hh < 0 || hh > 23 || mm < 0 || mm > 59) {
+    return { seconds: null, error: "Informe um horário válido (HH:MM)." };
+  }
+
+  const start = new Date(
+    now.getFullYear(),
+    now.getMonth(),
+    now.getDate(),
+    hh,
+    mm,
+    0,
+    0
+  );
+  let diffSec = Math.floor((now.getTime() - start.getTime()) / 1000);
+
+  // Handle overnight study right after midnight (e.g., started 23:40, now 00:15)
+  if (diffSec < -12 * 3600) {
+    diffSec += 24 * 3600;
+  }
+
+  if (diffSec < 0) {
+    return { seconds: null, error: "Esse horário ainda não passou." };
+  }
+  if (diffSec > 720 * 60) {
+    return {
+      seconds: null,
+      error: "O intervalo máximo por sessão é de 12h.",
+    };
+  }
+  return { seconds: diffSec, error: null };
+}
 
 export function StudyTimer() {
   const { switchExam } = useStudy();
@@ -56,23 +122,36 @@ export function StudyTimer() {
     activeTopics,
     setTopicId,
     togglePlay,
+    pause,
     reset,
     switchMode,
+    setElapsedSeconds,
+    adjustElapsedMinutes,
     startBreak,
     finishAndLog,
   } = useTimer();
 
   const [pendingAction, setPendingAction] = useState<PendingAction>(null);
+  const [editingTime, setEditingTime] = useState(false);
+  const [editTab, setEditTab] = useState<TimeEditTab>("duration");
+  const [editHours, setEditHours] = useState("0");
+  const [editMinutes, setEditMinutes] = useState("30");
+  const [startedAtTime, setStartedAtTime] = useState("");
+  const [editError, setEditError] = useState<string | null>(null);
   const containerRef = useRef<HTMLDivElement | null>(null);
 
-  // Clear pending confirmation whenever popover closes or timer resets
+  // Clear pending confirmation & inline editor whenever popover closes or context changes
   useEffect(() => {
     if (!open || elapsedSec < 60) {
       setPendingAction(null);
     }
-  }, [open, elapsedSec]);
+    if (!open || isDifferentExam || phase !== "focus") {
+      setEditingTime(false);
+      setEditError(null);
+    }
+  }, [open, elapsedSec, isDifferentExam, phase]);
 
-  // Close popover on outside click or Escape
+  // Close inline editor first, then popover on outside click or Escape
   useEffect(() => {
     if (!open) return;
     const onMouseDown = (e: MouseEvent) => {
@@ -84,7 +163,14 @@ export function StudyTimer() {
       }
     };
     const onKeyDown = (e: KeyboardEvent) => {
-      if (e.key === "Escape") setOpen(false);
+      if (e.key === "Escape") {
+        if (editingTime) {
+          setEditingTime(false);
+          setEditError(null);
+        } else {
+          setOpen(false);
+        }
+      }
     };
     document.addEventListener("mousedown", onMouseDown);
     document.addEventListener("keydown", onKeyDown);
@@ -92,7 +178,65 @@ export function StudyTimer() {
       document.removeEventListener("mousedown", onMouseDown);
       document.removeEventListener("keydown", onKeyDown);
     };
-  }, [open, setOpen]);
+  }, [open, editingTime, setOpen]);
+
+  function openInlineTimeEditor(initialTab: TimeEditTab = "duration") {
+    if (phase !== "focus" || isDifferentExam) return;
+    if (running) pause();
+    const totalMins = Math.floor(elapsedSec / 60);
+    const hrs = Math.floor(totalMins / 60);
+    const mins = totalMins % 60;
+    setEditHours(String(hrs));
+    setEditMinutes(String(mins));
+    const refMs =
+      elapsedSec > 0 ? Date.now() - elapsedSec * 1000 : Date.now() - 30 * 60 * 1000;
+    setStartedAtTime(formatTimeInputValue(new Date(refMs)));
+    setEditTab(initialTab);
+    setEditError(null);
+    setEditingTime(true);
+  }
+
+  function applyInlineTimeEdit(e?: React.FormEvent) {
+    if (e) e.preventDefault();
+    setEditError(null);
+
+    if (editTab === "startedAt") {
+      const { seconds, error } = computeElapsedFromStartTime(startedAtTime);
+      if (error || seconds === null) {
+        setEditError(error ?? "Horário inválido.");
+        return;
+      }
+      setElapsedSeconds(seconds);
+      setEditingTime(false);
+      return;
+    }
+
+    const hrs = Number.parseInt(editHours || "0", 10);
+    const mins = Number.parseInt(editMinutes || "0", 10);
+    if (
+      !Number.isFinite(hrs) ||
+      !Number.isFinite(mins) ||
+      hrs < 0 ||
+      mins < 0
+    ) {
+      setEditError("Informe horas e minutos válidos.");
+      return;
+    }
+    const totalMinutes = hrs * 60 + mins;
+    if (totalMinutes > 720) {
+      setEditError("O tempo máximo por sessão é de 12h (720 min).");
+      return;
+    }
+    setElapsedSeconds(totalMinutes * 60);
+    setEditingTime(false);
+  }
+
+  const startedAtPreview =
+    editingTime && editTab === "startedAt"
+      ? computeElapsedFromStartTime(startedAtTime)
+      : null;
+
+  const canAdjustTime = phase === "focus" && !isDifferentExam;
 
   function requestReset() {
     if (phase === "focus" && elapsedSec >= 60) {
@@ -354,10 +498,24 @@ export function StudyTimer() {
                 )}
 
                 {/* Clock Display */}
-                <div className="py-4 px-3 rounded-2xl bg-[#F6F7F9] border border-[#E6E9F0] text-center space-y-1">
+                <div className="relative py-4 px-3 rounded-2xl bg-[#F6F7F9] border border-[#E6E9F0] text-center space-y-1">
+                  {canAdjustTime && !editingTime && (
+                    <button
+                      type="button"
+                      onClick={() => openInlineTimeEditor("duration")}
+                      aria-label="Editar tempo do cronômetro"
+                      title="Ajustar tempo decorrido ou informar horário de início"
+                      className="absolute top-2.5 right-2.5 w-7 h-7 rounded-lg flex items-center justify-center text-[#6E7789] hover:text-[#164E3F] hover:bg-[#EDF7F3] transition-colors cursor-pointer"
+                    >
+                      <Pencil className="w-3.5 h-3.5" />
+                    </button>
+                  )}
+
                   <div className="text-[11.5px] font-semibold uppercase tracking-wide text-[#556070]">
                     {phase === "break"
                       ? "Pausa curta"
+                      : editingTime
+                      ? "Ajustar tempo decorrido"
                       : running
                       ? "Estudando agora"
                       : elapsedSec > 0
@@ -366,13 +524,206 @@ export function StudyTimer() {
                       ? "Cronômetro livre"
                       : `Bloco Pomodoro (${TIMER_MODE_CONFIG[mode].label})`}
                   </div>
-                  <div className="font-mono text-[38px] font-extrabold tracking-[-0.03em] text-[#0F1419] tabular-nums leading-none">
-                    {formatClock(displaySec)}
-                  </div>
-                  {mode !== "free" && phase === "focus" && elapsedSec > 0 && (
-                    <div className="font-mono text-[11.5px] text-[#556070] tabular-nums">
-                      Tempo líquido: {formatClock(elapsedSec)}
-                    </div>
+
+                  {!editingTime ? (
+                    <>
+                      {canAdjustTime && !running ? (
+                        <button
+                          type="button"
+                          onClick={() => openInlineTimeEditor("duration")}
+                          title="Clique para editar o tempo"
+                          className="font-mono text-[38px] font-extrabold tracking-[-0.03em] text-[#0F1419] hover:text-[#164E3F] tabular-nums leading-none px-2 py-0.5 rounded-xl transition-colors cursor-pointer"
+                        >
+                          {formatClock(displaySec)}
+                        </button>
+                      ) : (
+                        <div className="font-mono text-[38px] font-extrabold tracking-[-0.03em] text-[#0F1419] tabular-nums leading-none">
+                          {formatClock(displaySec)}
+                        </div>
+                      )}
+
+                      {mode !== "free" && phase === "focus" && elapsedSec > 0 && (
+                        <div className="font-mono text-[11.5px] text-[#556070] tabular-nums">
+                          Tempo líquido: {formatClock(elapsedSec)}
+                        </div>
+                      )}
+
+                      {/* Quick adjustment pills when idle or paused (keeps focus state clean while running) */}
+                      {canAdjustTime && !running && (
+                        <div className="pt-2.5 flex items-center justify-center gap-1.5 flex-wrap">
+                          {(elapsedSec === 0
+                            ? IDLE_QUICK_ADDS
+                            : PAUSED_QUICK_ADJUSTS
+                          ).map((item) => {
+                            const isPositive = item.minutes > 0;
+                            return (
+                              <button
+                                key={item.label}
+                                type="button"
+                                onClick={() => adjustElapsedMinutes(item.minutes)}
+                                className={clsx(
+                                  "px-2.5 py-1 rounded-lg font-mono text-xs font-semibold tabular-nums border transition-colors cursor-pointer",
+                                  isPositive
+                                    ? "bg-[#EDF7F3] border-[#C5E2D7] text-[#144A3C] hover:bg-[#DEF0E9]"
+                                    : "bg-white border-[#DCE2EA] text-[#4B5563] hover:bg-[#EFF2F5]"
+                                )}
+                              >
+                                {item.label}
+                              </button>
+                            );
+                          })}
+                        </div>
+                      )}
+                    </>
+                  ) : (
+                    <form
+                      onSubmit={applyInlineTimeEdit}
+                      className="pt-2 space-y-3 text-left"
+                    >
+                      <div className="grid grid-cols-2 gap-1 p-0.5 rounded-lg bg-white border border-[#E5E8EE]">
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setEditTab("duration");
+                            setEditError(null);
+                          }}
+                          className={clsx(
+                            "py-1 rounded-md text-[11.5px] font-semibold transition-colors cursor-pointer",
+                            editTab === "duration"
+                              ? "bg-[#EDF7F3] text-[#144A3C]"
+                              : "text-[#556070] hover:text-[#0F1419]"
+                          )}
+                        >
+                          Tempo já estudado
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setEditTab("startedAt");
+                            setEditError(null);
+                          }}
+                          className={clsx(
+                            "py-1 rounded-md text-[11.5px] font-semibold transition-colors cursor-pointer inline-flex items-center justify-center gap-1",
+                            editTab === "startedAt"
+                              ? "bg-[#EDF7F3] text-[#144A3C]"
+                              : "text-[#556070] hover:text-[#0F1419]"
+                          )}
+                        >
+                          <Clock className="w-3 h-3" />
+                          Comecei às
+                        </button>
+                      </div>
+
+                      {editTab === "duration" ? (
+                        <div className="grid grid-cols-2 gap-2">
+                          <div>
+                            <label
+                              htmlFor="timer-edit-hours"
+                              className="text-[11px] font-semibold text-[#556070]"
+                            >
+                              Horas
+                            </label>
+                            <input
+                              id="timer-edit-hours"
+                              type="number"
+                              min={0}
+                              max={12}
+                              value={editHours}
+                              onChange={(e) => {
+                                setEditHours(e.target.value);
+                                setEditError(null);
+                              }}
+                              className="mt-1 w-full px-2.5 py-1.5 text-sm font-mono tabular-nums bg-white border border-[#DCE1EA] rounded-lg focus:outline-none focus:border-[#164E3F]"
+                            />
+                          </div>
+                          <div>
+                            <label
+                              htmlFor="timer-edit-minutes"
+                              className="text-[11px] font-semibold text-[#556070]"
+                            >
+                              Minutos
+                            </label>
+                            <input
+                              id="timer-edit-minutes"
+                              type="number"
+                              min={0}
+                              max={720}
+                              value={editMinutes}
+                              onChange={(e) => {
+                                setEditMinutes(e.target.value);
+                                setEditError(null);
+                              }}
+                              autoFocus
+                              className="mt-1 w-full px-2.5 py-1.5 text-sm font-mono tabular-nums bg-white border border-[#DCE1EA] rounded-lg focus:outline-none focus:border-[#164E3F]"
+                            />
+                          </div>
+                        </div>
+                      ) : (
+                        <div className="space-y-1.5">
+                          <label
+                            htmlFor="timer-started-at"
+                            className="text-[11px] font-semibold text-[#556070]"
+                          >
+                            Horário em que comecei a estudar
+                          </label>
+                          <input
+                            id="timer-started-at"
+                            type="time"
+                            value={startedAtTime}
+                            onChange={(e) => {
+                              setStartedAtTime(e.target.value);
+                              setEditError(null);
+                            }}
+                            autoFocus
+                            className="w-full px-2.5 py-1.5 text-sm font-mono tabular-nums bg-white border border-[#DCE1EA] rounded-lg focus:outline-none focus:border-[#164E3F]"
+                          />
+                          {startedAtPreview && !startedAtPreview.error && startedAtPreview.seconds !== null && (
+                            <div className="text-[11.5px] font-mono tabular-nums text-[#144A3C] font-medium">
+                              = {formatMinutes(Math.round(startedAtPreview.seconds / 60))}{" "}
+                              decorridos até agora
+                            </div>
+                          )}
+                        </div>
+                      )}
+
+                      {mode !== "free" && (
+                        <p className="text-[11px] text-[#6E7789] leading-snug">
+                          Se passar de{" "}
+                          {Math.round((TIMER_MODE_CONFIG[mode].focusSec ?? 0) / 60)}{" "}
+                          min, o cronômetro muda para Livre sem perder o tempo.
+                        </p>
+                      )}
+
+                      {(editError || (editTab === "startedAt" && startedAtPreview?.error)) && (
+                        <p
+                          role="alert"
+                          className="text-[11.5px] font-medium text-[#9F3D52]"
+                        >
+                          {editError ?? startedAtPreview?.error}
+                        </p>
+                      )}
+
+                      <div className="flex items-center justify-end gap-1.5 pt-0.5">
+                        <TactileButton
+                          type="button"
+                          variant="ghost"
+                          size="xs"
+                          onClick={() => {
+                            setEditingTime(false);
+                            setEditError(null);
+                          }}
+                        >
+                          Cancelar
+                        </TactileButton>
+                        <TactileButton
+                          type="submit"
+                          variant="primary"
+                          size="xs"
+                        >
+                          Aplicar
+                        </TactileButton>
+                      </div>
+                    </form>
                   )}
                 </div>
 

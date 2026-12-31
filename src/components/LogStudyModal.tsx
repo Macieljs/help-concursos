@@ -1,12 +1,17 @@
 "use client";
 
 import React, { useEffect, useMemo, useRef, useState } from "react";
-import { AlertCircle, AlertTriangle, Pause, Timer } from "lucide-react";
+import { AlertCircle, AlertTriangle, Pause, Pencil, Plus, Timer } from "lucide-react";
 import { clsx } from "clsx";
 import { useStudy } from "./StudyProvider";
 import { formatClock, useTimer } from "./TimerProvider";
 import { SessionType } from "@/lib/types";
-import { buildDisciplineCycle, toDateKey } from "@/lib/study-engine";
+import {
+  buildDisciplineCycle,
+  formatMinutes,
+  formatShortDateBR,
+  toDateKey,
+} from "@/lib/study-engine";
 import {
   ModalShell,
   TactileButton,
@@ -19,6 +24,13 @@ const QUICK_DURATIONS = [
   { label: "1h", minutes: 60 },
   { label: "1h30", minutes: 90 },
   { label: "2h", minutes: 120 },
+];
+
+const QUICK_INCREMENTS = [
+  { label: "+15m", minutes: 15 },
+  { label: "+30m", minutes: 30 },
+  { label: "+45m", minutes: 45 },
+  { label: "+1h", minutes: 60 },
 ];
 
 const SESSION_TYPES: { value: SessionType; label: string }[] = [
@@ -36,9 +48,13 @@ export function LogStudyModal() {
     settings,
     logModalOpen,
     logPreset,
+    editingSession,
+    openEditSessionModal,
     closeLogModal,
     logSession,
+    updateSession,
   } = useStudy();
+  const isEditing = Boolean(editingSession);
   const timer = useTimer();
   const timerRef = useRef(timer);
   timerRef.current = timer;
@@ -47,6 +63,15 @@ export function LogStudyModal() {
     () => topics.filter((t) => t.status !== "Descartada"),
     [topics]
   );
+
+  const comboboxTopics = useMemo(() => {
+    if (!editingSession) return activeTopics;
+    if (activeTopics.some((t) => t.id === editingSession.topicId)) {
+      return activeTopics;
+    }
+    const current = topics.find((t) => t.id === editingSession.topicId);
+    return current ? [current, ...activeTopics] : activeTopics;
+  }, [activeTopics, editingSession, topics]);
 
   const nextInCycle = useMemo(() => {
     const state = buildDisciplineCycle(topics, sessions, settings);
@@ -65,21 +90,55 @@ export function LogStudyModal() {
   const [markTheoryCompleted, setMarkTheoryCompleted] = useState(false);
   const [rotateInCycle, setRotateInCycle] = useState(false);
   const [resetTimerOnSave, setResetTimerOnSave] = useState(false);
+  const [timerAddedToEdit, setTimerAddedToEdit] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [formError, setFormError] = useState<string | null>(null);
 
   useEffect(() => {
     if (!logModalOpen) return;
     const today = toDateKey();
-    const initialTopicId = logPreset.topicId || nextInCycle?.id || "";
-    const initialDate = logPreset.studyDate || today;
-    const initialTopic = topics.find((t) => t.id === initialTopicId);
     const t = timerRef.current;
     const hasTimerSession =
       t.phase === "focus" &&
       (Boolean(logPreset.fromTimer && t.elapsedSec > 0) ||
         t.running ||
         t.elapsedSec >= 60);
+
+    if (editingSession) {
+      const initialTopic = topics.find((tp) => tp.id === editingSession.topicId);
+      const addedMins = logPreset.addMinutes || 0;
+      setTopicId(editingSession.topicId);
+      setStudyDate(editingSession.studyDate);
+      setDurationMinutes(Math.min(720, editingSession.durationMinutes + addedMins));
+      setSessionType(editingSession.sessionType);
+      setQuestionsDone(
+        editingSession.questionsDone > 0
+          ? String(editingSession.questionsDone)
+          : ""
+      );
+      setQuestionsCorrect(
+        editingSession.questionsCorrect > 0
+          ? String(editingSession.questionsCorrect)
+          : ""
+      );
+      setPagesRead(
+        editingSession.pagesRead > 0 ? String(editingSession.pagesRead) : ""
+      );
+      setProgressBookmark(initialTopic?.progressBookmark || "");
+      setNotes(editingSession.notes);
+      setMarkTheoryCompleted(false);
+      setRotateInCycle(false);
+      setTimerAddedToEdit(Boolean(addedMins > 0 && logPreset.fromTimer));
+      setResetTimerOnSave(
+        hasTimerSession && Boolean(addedMins > 0 && logPreset.fromTimer)
+      );
+      setFormError(null);
+      return;
+    }
+
+    const initialTopicId = logPreset.topicId || nextInCycle?.id || "";
+    const initialDate = logPreset.studyDate || today;
+    const initialTopic = topics.find((tp) => tp.id === initialTopicId);
     const sameTimerTarget =
       !t.isDifferentExam &&
       Boolean(t.topicId) &&
@@ -99,11 +158,19 @@ export function LogStudyModal() {
     setNotes("");
     setMarkTheoryCompleted(false);
     setRotateInCycle(false);
+    setTimerAddedToEdit(false);
     setResetTimerOnSave(
       hasTimerSession && (Boolean(logPreset.fromTimer) || sameTimerTarget)
     );
     setFormError(null);
-  }, [logModalOpen, logPreset, nextInCycle, settings.defaultBlockMinutes, topics]);
+  }, [
+    logModalOpen,
+    logPreset,
+    editingSession,
+    nextInCycle,
+    settings.defaultBlockMinutes,
+    topics,
+  ]);
 
   const selectedTopic = useMemo(
     () => topics.find((t) => t.id === topicId),
@@ -126,17 +193,30 @@ export function LogStudyModal() {
       ? Math.round((qCorrectNum / qDoneNum) * 100)
       : null;
 
+  const existingSameDaySession = useMemo(() => {
+    if (isEditing || !topicId || !studyDate) return null;
+    return (
+      sessions
+        .filter((s) => s.topicId === topicId && s.studyDate === studyDate)
+        .sort((a, b) => b.studiedAt.localeCompare(a.studiedAt))[0] ?? null
+    );
+  }, [isEditing, sessions, topicId, studyDate]);
+
   const showTimerBanner =
     timer.phase === "focus" &&
     (Boolean(logPreset.fromTimer && timer.elapsedSec > 0) ||
       timer.running ||
       timer.elapsedSec >= 60);
   const timerMins = timer.elapsedMinutes;
-  const timeDiffers = Math.abs(durationMinutes - timerMins) >= 1;
+  const timeDiffers = !isEditing && Math.abs(durationMinutes - timerMins) >= 1;
   const topicDiffers =
     !timer.isDifferentExam && Boolean(timer.topicId) && timer.topicId !== topicId;
-  const hasTimerMismatch =
-    timer.running || timeDiffers || topicDiffers || timer.isDifferentExam;
+  const hasTimerMismatch = isEditing
+    ? timer.running || timer.isDifferentExam
+    : timer.running || timeDiffers || topicDiffers || timer.isDifferentExam;
+  const editDurationDelta = editingSession
+    ? durationMinutes - editingSession.durationMinutes
+    : 0;
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
@@ -159,20 +239,34 @@ export function LogStudyModal() {
 
     setSubmitting(true);
     try {
-      await logSession({
-        topicId,
-        studyDate,
-        durationMinutes,
-        sessionType,
-        questionsDone: qDoneNum,
-        questionsCorrect: qCorrectNum,
-        pagesRead: Number.parseInt(pagesRead || "0", 10) || 0,
-        progressBookmark,
-        notes,
-        markTheoryCompleted,
-        advanceReview: sessionType === "revisao",
-        rotateInCycle,
-      });
+      if (editingSession) {
+        await updateSession(editingSession.id, {
+          topicId,
+          studyDate,
+          durationMinutes,
+          sessionType,
+          questionsDone: qDoneNum,
+          questionsCorrect: qCorrectNum,
+          pagesRead: Number.parseInt(pagesRead || "0", 10) || 0,
+          progressBookmark,
+          notes,
+        });
+      } else {
+        await logSession({
+          topicId,
+          studyDate,
+          durationMinutes,
+          sessionType,
+          questionsDone: qDoneNum,
+          questionsCorrect: qCorrectNum,
+          pagesRead: Number.parseInt(pagesRead || "0", 10) || 0,
+          progressBookmark,
+          notes,
+          markTheoryCompleted,
+          advanceReview: sessionType === "revisao",
+          rotateInCycle,
+        });
+      }
       if (resetTimerOnSave && showTimerBanner) {
         timer.reset();
       }
@@ -193,10 +287,18 @@ export function LogStudyModal() {
       maxWidthClass="max-w-5xl"
       panelClassName="lg:h-[680px]"
       title={
-        sessionType === "revisao" ? "Registrar revisão" : "Registrar estudo"
+        isEditing
+          ? sessionType === "revisao"
+            ? "Editar revisão"
+            : "Editar estudo registrado"
+          : sessionType === "revisao"
+          ? "Registrar revisão"
+          : "Registrar estudo"
       }
       subtitle={
-        sessionType === "revisao"
+        isEditing
+          ? "Ajuste o tempo, data, questões ou anotações. Os totais do assunto e do calendário são recalculados automaticamente."
+          : sessionType === "revisao"
           ? `Ajusta a próxima revisão conforme seu acerto (${activeExam.board}) e atualiza o desempenho.`
           : `Atualiza o ciclo, o calendário e o desempenho (${activeExam.board}). Marque "Concluí a teoria" para iniciar as revisões.`
       }
@@ -256,6 +358,10 @@ export function LogStudyModal() {
                         <div className="text-[11.5px] opacity-90">
                           {timer.isDifferentExam
                             ? "Mantenha desmarcado se não quiser zerar a sessão do outro concurso."
+                            : isEditing
+                            ? timerAddedToEdit
+                              ? `${timerMins} min do cronômetro já somados nesta sessão.`
+                              : `Você pode somar os ${timerMins} min do cronômetro ao tempo desta sessão.`
                             : timeDiffers
                             ? `O tempo no formulário (${durationMinutes} min) difere do cronômetro (${timerMins} min).`
                             : topicDiffers
@@ -266,25 +372,44 @@ export function LogStudyModal() {
                     </div>
 
                     <div className="flex flex-wrap items-center gap-2 shrink-0">
-                      {!timer.isDifferentExam && (timeDiffers || topicDiffers) && (
+                      {!timer.isDifferentExam && isEditing && !timerAddedToEdit && (
                         <TactileButton
                           type="button"
                           variant="secondary"
                           size="xs"
                           onClick={() => {
-                            setDurationMinutes(timerMins);
-                            if (topicDiffers && timer.topicId) {
-                              handleSelectTopic(timer.topicId);
-                            }
+                            setDurationMinutes((cur) =>
+                              Math.min(720, cur + timerMins)
+                            );
+                            setTimerAddedToEdit(true);
                             setResetTimerOnSave(true);
                           }}
                         >
-                          Usar {timerMins} min
-                          {topicDiffers && timer.topicCode
-                            ? ` (${timer.topicCode})`
-                            : ""}
+                          <Plus className="w-3 h-3" />
+                          Somar +{timerMins} min
                         </TactileButton>
                       )}
+                      {!timer.isDifferentExam &&
+                        !isEditing &&
+                        (timeDiffers || topicDiffers) && (
+                          <TactileButton
+                            type="button"
+                            variant="secondary"
+                            size="xs"
+                            onClick={() => {
+                              setDurationMinutes(timerMins);
+                              if (topicDiffers && timer.topicId) {
+                                handleSelectTopic(timer.topicId);
+                              }
+                              setResetTimerOnSave(true);
+                            }}
+                          >
+                            Usar {timerMins} min
+                            {topicDiffers && timer.topicCode
+                              ? ` (${timer.topicCode})`
+                              : ""}
+                          </TactileButton>
+                        )}
                       {timer.running && (
                         <TactileButton
                           type="button"
@@ -316,6 +441,61 @@ export function LogStudyModal() {
                 </div>
               )}
 
+              {/* Existing Same-Day Session Notice (Create Mode) */}
+              {existingSameDaySession && (
+                <div className="px-4 sm:px-7 lg:px-8 pt-3.5 sm:pt-4 shrink-0">
+                  <div
+                    role="status"
+                    className="px-3.5 py-2.5 rounded-xl border bg-[#EDF7F3] border-[#C5E2D7] text-[#144A3C] flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 text-[12.5px]"
+                  >
+                    <div className="flex items-center gap-2 min-w-0 leading-snug">
+                      <Pencil className="w-3.5 h-3.5 shrink-0" />
+                      <span>
+                        Já existe uma sessão de{" "}
+                        <strong className="font-mono tabular-nums">
+                          {formatMinutes(existingSameDaySession.durationMinutes)}
+                        </strong>{" "}
+                        neste assunto{" "}
+                        {studyDate === toDateKey()
+                          ? "hoje"
+                          : `em ${formatShortDateBR(studyDate)}`}
+                        . Continuou estudando?
+                      </span>
+                    </div>
+                    <div className="flex flex-wrap items-center gap-2 shrink-0">
+                      {showTimerBanner &&
+                        !timer.isDifferentExam &&
+                        Boolean(logPreset.fromTimer) && (
+                          <TactileButton
+                            type="button"
+                            variant="primary"
+                            size="xs"
+                            onClick={() =>
+                              openEditSessionModal(existingSameDaySession, {
+                                addMinutes: timerMins,
+                                fromTimer: true,
+                              })
+                            }
+                          >
+                            <Plus className="w-3 h-3" />
+                            Somar +{timerMins} min na anterior
+                          </TactileButton>
+                        )}
+                      <TactileButton
+                        type="button"
+                        variant="secondary"
+                        size="xs"
+                        onClick={() =>
+                          openEditSessionModal(existingSameDaySession)
+                        }
+                      >
+                        Editar sessão anterior
+                      </TactileButton>
+                    </div>
+                  </div>
+                </div>
+              )}
+
               {/* Wide 2-Column Horizontal Workspace */}
               <div className="p-4 sm:p-7 lg:p-8 grid grid-cols-1 lg:grid-cols-12 gap-5 sm:gap-7 lg:gap-8 flex-1 min-h-0 overflow-y-auto">
                 {/* Left Column: Assunto, Tipo, Data & Tempo */}
@@ -325,7 +505,7 @@ export function LogStudyModal() {
                       Assunto
                     </label>
                     <TopicCombobox
-                      topics={activeTopics}
+                      topics={comboboxTopics}
                       value={topicId}
                       onChange={handleSelectTopic}
                     />
@@ -372,12 +552,18 @@ export function LogStudyModal() {
                     </div>
 
                     <div className="space-y-1.5">
-                      <div className="flex items-center justify-between">
+                      <div className="flex items-center justify-between gap-2">
                         <label className="text-[13.5px] font-semibold text-[#2B3445]">
                           Minutos
                         </label>
-                        <span className="text-[13px] font-semibold tabular-nums text-[#144A3C]">
-                          {(durationMinutes / 60).toFixed(1).replace(".", ",")}h
+                        <span className="text-[13px] font-mono font-semibold tabular-nums text-[#144A3C]">
+                          {formatMinutes(durationMinutes)}
+                          {isEditing && editDurationDelta !== 0 && (
+                            <span className="ml-1.5 text-[11.5px] text-[#556070]">
+                              ({editDurationDelta > 0 ? "+" : ""}
+                              {editDurationDelta}m)
+                            </span>
+                          )}
                         </span>
                       </div>
                       <input
@@ -385,38 +571,60 @@ export function LogStudyModal() {
                         min={1}
                         max={720}
                         step={1}
-                        value={durationMinutes}
+                        value={durationMinutes === 0 ? "" : durationMinutes}
                         onChange={(e) =>
                           setDurationMinutes(
-                            Math.max(1, Number(e.target.value) || 0)
+                            e.target.value === ""
+                              ? 0
+                              : Math.min(720, Math.max(0, Number(e.target.value) || 0))
                           )
                         }
-                        className="w-full px-3.5 py-2.5 text-[14px] tabular-nums bg-white border border-[#DCE1EA] rounded-xl focus:outline-none focus:border-[#164E3F]"
+                        className="w-full px-3.5 py-2.5 text-[14px] font-mono tabular-nums bg-white border border-[#DCE1EA] rounded-xl focus:outline-none focus:border-[#164E3F]"
                       />
                     </div>
                   </div>
 
                   <div className="space-y-1.5">
                     <span className="text-xs font-medium text-[#6E7789]">
-                      Atalhos de tempo
+                      {isEditing ? "Somar mais tempo" : "Atalhos de tempo"}
                     </span>
-                    <div className="grid grid-cols-4 gap-2">
-                      {QUICK_DURATIONS.map((q) => (
-                        <button
-                          key={q.minutes}
-                          type="button"
-                          onClick={() => setDurationMinutes(q.minutes)}
-                          className={clsx(
-                            "py-2 rounded-xl text-[13.5px] font-medium tabular-nums transition-all cursor-pointer",
-                            durationMinutes === q.minutes
-                              ? "bg-[#164E3F] text-white shadow-[0_2px_6px_rgba(22,78,63,0.28)]"
-                              : "bg-[#F6F7F9] text-[#556070] hover:bg-[#EFF2F5]"
-                          )}
-                        >
-                          {q.label}
-                        </button>
-                      ))}
-                    </div>
+                    {isEditing ? (
+                      <div className="grid grid-cols-4 gap-2">
+                        {QUICK_INCREMENTS.map((q) => (
+                          <button
+                            key={q.minutes}
+                            type="button"
+                            disabled={durationMinutes >= 720}
+                            onClick={() =>
+                              setDurationMinutes((cur) =>
+                                Math.min(720, cur + q.minutes)
+                              )
+                            }
+                            className="py-2 rounded-xl text-[13.5px] font-mono font-medium tabular-nums bg-[#EDF7F3] text-[#144A3C] border border-[#C5E2D7] hover:bg-[#DEF0E9] disabled:opacity-45 transition-all cursor-pointer"
+                          >
+                            {q.label}
+                          </button>
+                        ))}
+                      </div>
+                    ) : (
+                      <div className="grid grid-cols-4 gap-2">
+                        {QUICK_DURATIONS.map((q) => (
+                          <button
+                            key={q.minutes}
+                            type="button"
+                            onClick={() => setDurationMinutes(q.minutes)}
+                            className={clsx(
+                              "py-2 rounded-xl text-[13.5px] font-medium tabular-nums transition-all cursor-pointer",
+                              durationMinutes === q.minutes
+                                ? "bg-[#164E3F] text-white shadow-[0_2px_6px_rgba(22,78,63,0.28)]"
+                                : "bg-[#F6F7F9] text-[#556070] hover:bg-[#EFF2F5]"
+                            )}
+                          >
+                            {q.label}
+                          </button>
+                        ))}
+                      </div>
+                    )}
                   </div>
 
                   <div className="space-y-1.5">
@@ -551,18 +759,26 @@ export function LogStudyModal() {
               {/* Footer Bar */}
               <div className="px-4 sm:px-7 py-3.5 sm:py-4 pb-[max(0.875rem,env(safe-area-inset-bottom))] border-t border-[#E2E6EE] bg-[#F6F7F9] flex flex-col sm:flex-row sm:items-center justify-between gap-3 sm:gap-4 shrink-0">
                 <div className="flex flex-wrap items-center gap-x-5 gap-y-1.5">
-                  {sessionType !== "revisao" && (
-                    <TactileSwitch
-                      checked={markTheoryCompleted}
-                      onChange={setMarkTheoryCompleted}
-                      label="Concluí a teoria"
-                    />
+                  {isEditing ? (
+                    <span className="text-xs text-[#6E7789]">
+                      Horas, questões e páginas do assunto são recalculados ao salvar.
+                    </span>
+                  ) : (
+                    <>
+                      {sessionType !== "revisao" && (
+                        <TactileSwitch
+                          checked={markTheoryCompleted}
+                          onChange={setMarkTheoryCompleted}
+                          label="Concluí a teoria"
+                        />
+                      )}
+                      <TactileSwitch
+                        checked={rotateInCycle}
+                        onChange={setRotateInCycle}
+                        label="Pular para o próximo assunto"
+                      />
+                    </>
                   )}
-                  <TactileSwitch
-                    checked={rotateInCycle}
-                    onChange={setRotateInCycle}
-                    label="Pular para o próximo assunto"
-                  />
                 </div>
 
                 <div className="flex items-center justify-end gap-2 sm:gap-2.5 shrink-0">
@@ -584,6 +800,8 @@ export function LogStudyModal() {
                   >
                     {submitting
                       ? "Salvando..."
+                      : isEditing
+                      ? "Salvar alterações"
                       : sessionType === "revisao"
                       ? "Salvar revisão"
                       : "Salvar sessão"}

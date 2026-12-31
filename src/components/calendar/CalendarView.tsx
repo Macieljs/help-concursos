@@ -4,6 +4,7 @@ import React, { useMemo, useState } from "react";
 import {
   ChevronLeft,
   ChevronRight,
+  Pencil,
   Plus,
   RotateCcw,
   Trash2,
@@ -39,6 +40,7 @@ export function CalendarView() {
     sessions,
     settings,
     openLogModal,
+    openEditSessionModal,
     openTopicDrawer,
     removeSession,
   } = useStudy();
@@ -355,15 +357,26 @@ export function CalendarView() {
                           </div>
                         )}
                       </div>
-                      <button
-                        type="button"
-                        onClick={() => removeSession(s.id)}
-                        aria-label="Remover sessão"
-                        title="Remover sessão"
-                        className="w-9 h-9 rounded-lg flex items-center justify-center text-[#8C95A6] hover:text-[#9F3D52] cursor-pointer shrink-0"
-                      >
-                        <Trash2 className="w-4 h-4" />
-                      </button>
+                      <div className="flex items-center gap-0.5 shrink-0">
+                        <button
+                          type="button"
+                          onClick={() => openEditSessionModal(s)}
+                          aria-label="Editar sessão"
+                          title="Editar sessão"
+                          className="w-9 h-9 rounded-lg flex items-center justify-center text-[#8C95A6] hover:text-[#164E3F] cursor-pointer"
+                        >
+                          <Pencil className="w-4 h-4" />
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => removeSession(s.id)}
+                          aria-label="Remover sessão"
+                          title="Remover sessão"
+                          className="w-9 h-9 rounded-lg flex items-center justify-center text-[#8C95A6] hover:text-[#9F3D52] cursor-pointer"
+                        >
+                          <Trash2 className="w-4 h-4" />
+                        </button>
+                      </div>
                     </div>
                   );
                 })}
@@ -485,15 +498,29 @@ export function CalendarView() {
                             e.stopPropagation();
                             if (topic) openTopicDrawer(topic.id);
                           }}
-                          className="p-2 rounded-xl bg-[#F6F7F9] hover:bg-[#EFF1F5] space-y-0.5 transition-colors"
+                          className="group p-2 rounded-xl bg-[#F6F7F9] hover:bg-[#EFF2F5] space-y-0.5 transition-colors"
                         >
-                          <div className="flex items-center justify-between text-[11px]">
-                            <span className="font-semibold text-[#2B3445]">
+                          <div className="flex items-center justify-between gap-1 text-[11px]">
+                            <span className="font-mono font-semibold text-[#2B3445] truncate">
                               {topic?.code ?? "—"}
                             </span>
-                            <span className="tabular-nums text-[#6E7789]">
-                              {formatMinutes(s.durationMinutes)}
-                            </span>
+                            <div className="flex items-center gap-1 shrink-0">
+                              <span className="font-mono tabular-nums text-[#6E7789]">
+                                {formatMinutes(s.durationMinutes)}
+                              </span>
+                              <button
+                                type="button"
+                                onClick={(e) => {
+                                  e.stopPropagation();
+                                  openEditSessionModal(s);
+                                }}
+                                aria-label="Editar sessão"
+                                title="Editar sessão"
+                                className="p-0.5 rounded text-[#8C95A6] hover:text-[#164E3F] opacity-70 group-hover:opacity-100 focus-visible:opacity-100 transition-opacity cursor-pointer"
+                              >
+                                <Pencil className="w-3 h-3" />
+                              </button>
+                            </div>
                           </div>
                           <div className="text-[11px] text-[#5E687B] line-clamp-2">
                             {topic?.title}
@@ -703,13 +730,26 @@ export function CalendarView() {
                           </div>
                         )}
                       </div>
-                      <button
-                        type="button"
-                        onClick={() => removeSession(s.id)}
-                        className="p-1 text-[#8C95A6] hover:text-[#9F3D52] cursor-pointer"
-                      >
-                        <Trash2 className="w-3.5 h-3.5" />
-                      </button>
+                      <div className="flex items-center gap-0.5 shrink-0">
+                        <button
+                          type="button"
+                          onClick={() => openEditSessionModal(s)}
+                          aria-label="Editar sessão"
+                          title="Editar sessão"
+                          className="p-1.5 rounded-lg text-[#8C95A6] hover:text-[#164E3F] cursor-pointer"
+                        >
+                          <Pencil className="w-3.5 h-3.5" />
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => removeSession(s.id)}
+                          aria-label="Remover sessão"
+                          title="Remover sessão"
+                          className="p-1.5 rounded-lg text-[#8C95A6] hover:text-[#9F3D52] cursor-pointer"
+                        >
+                          <Trash2 className="w-3.5 h-3.5" />
+                        </button>
+                      </div>
                     </div>
                   );
                 })

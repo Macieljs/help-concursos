@@ -105,6 +105,8 @@ export interface TimerContextValue {
   pause: () => void;
   reset: () => void;
   switchMode: (nextMode: TimerMode) => void;
+  setElapsedSeconds: (seconds: number) => void;
+  adjustElapsedMinutes: (deltaMinutes: number) => void;
   startBreak: () => void;
   finishAndLog: () => void;
   startForTopic: (topic: Topic) => void;
@@ -465,6 +467,70 @@ export function TimerProvider({ children }: { children: React.ReactNode }) {
     [activeExam.id, activeExam.name]
   );
 
+  const setElapsedSeconds = useCallback(
+    (rawSeconds: number) => {
+      if (phase !== "focus" || isDifferentExam) return;
+      const clamped = Math.max(0, Math.min(720 * 60, Math.round(rawSeconds)));
+      const now = Date.now();
+      notifiedFinishRef.current = false;
+
+      if (clamped === 0) {
+        setRunning(false);
+        setStartedAtMs(null);
+        setAccumulatedSec(0);
+        setSessionDateKey(null);
+        setNowMs(now);
+        return;
+      }
+
+      const focusTarget = TIMER_MODE_CONFIG[mode].focusSec;
+      if (focusTarget !== null && clamped >= focusTarget) {
+        setMode("free");
+        notify(
+          "Cronômetro alterado para Livre",
+          "info",
+          "O tempo ajustado ultrapassa a duração do bloco Pomodoro."
+        );
+      }
+
+      setAccumulatedSec(clamped);
+      if (running) {
+        setStartedAtMs(now);
+      }
+      setNowMs(now);
+      if (!sessionDateKey) {
+        setSessionDateKey(toDateKey(new Date(now)));
+      }
+      if (!examId) {
+        setExamId(activeExam.id);
+        setExamNameSnapshot(activeExam.name);
+      }
+    },
+    [
+      phase,
+      isDifferentExam,
+      mode,
+      running,
+      sessionDateKey,
+      examId,
+      activeExam.id,
+      activeExam.name,
+      notify,
+    ]
+  );
+
+  const adjustElapsedMinutes = useCallback(
+    (deltaMinutes: number) => {
+      const now = Date.now();
+      const currentElapsed =
+        running && startedAtMs !== null
+          ? accumulatedSec + Math.max(0, Math.floor((now - startedAtMs) / 1000))
+          : accumulatedSec;
+      setElapsedSeconds(currentElapsed + deltaMinutes * 60);
+    },
+    [running, startedAtMs, accumulatedSec, setElapsedSeconds]
+  );
+
   const startBreak = useCallback(() => {
     const now = Date.now();
     setPhase("break");
@@ -632,6 +698,8 @@ export function TimerProvider({ children }: { children: React.ReactNode }) {
       pause,
       reset,
       switchMode,
+      setElapsedSeconds,
+      adjustElapsedMinutes,
       startBreak,
       finishAndLog,
       startForTopic,
@@ -663,6 +731,8 @@ export function TimerProvider({ children }: { children: React.ReactNode }) {
       pause,
       reset,
       switchMode,
+      setElapsedSeconds,
+      adjustElapsedMinutes,
       startBreak,
       finishAndLog,
       startForTopic,

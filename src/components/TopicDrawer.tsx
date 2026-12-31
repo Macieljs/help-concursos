@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useEffect, useMemo, useState } from "react";
-import { Plus, RotateCcw, Award, Trash2, AlertTriangle } from "lucide-react";
+import { Plus, RotateCcw, Award, Trash2, AlertTriangle, Pencil } from "lucide-react";
 import { useStudy } from "./StudyProvider";
 import {
   ERROR_CAUSE_LABELS,
@@ -40,6 +40,7 @@ export function TopicDrawer() {
     selectedTopicId,
     closeTopicDrawer,
     openLogModal,
+    openEditSessionModal,
     openErrorModal,
     patchTopic,
     patchErrorNote,
@@ -505,17 +506,31 @@ export function TopicDrawer() {
                                 )}
                               </div>
                               {s.notes && (
-                                <p className="text-xs text-[#5E687B]">{s.notes}</p>
+                                <p className="text-xs text-[#5E687B] whitespace-pre-line break-words">
+                                  {s.notes}
+                                </p>
                               )}
                             </div>
-                            <button
-                              type="button"
-                              onClick={() => removeSession(s.id)}
-                              aria-label="Remover sessão"
-                              className="p-1 text-[#8C95A6] hover:text-[#9F3D52] cursor-pointer"
-                            >
-                              <Trash2 className="w-3.5 h-3.5" />
-                            </button>
+                            <div className="flex items-center gap-0.5 shrink-0">
+                              <button
+                                type="button"
+                                onClick={() => openEditSessionModal(s)}
+                                aria-label="Editar sessão"
+                                title="Editar sessão"
+                                className="p-1.5 rounded-lg text-[#8C95A6] hover:text-[#164E3F] cursor-pointer"
+                              >
+                                <Pencil className="w-3.5 h-3.5" />
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => removeSession(s.id)}
+                                aria-label="Remover sessão"
+                                title="Remover sessão"
+                                className="p-1.5 rounded-lg text-[#8C95A6] hover:text-[#9F3D52] cursor-pointer"
+                              >
+                                <Trash2 className="w-3.5 h-3.5" />
+                              </button>
+                            </div>
                           </div>
                         ))}
                       </div>

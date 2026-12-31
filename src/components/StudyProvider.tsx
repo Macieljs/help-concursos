@@ -20,6 +20,7 @@ import {
 import { clsx } from "clsx";
 import { DEFAULT_EXAM, DEFAULT_SETTINGS } from "@/lib/seed-data";
 import { isNetworkError, parseApiError } from "@/lib/errors";
+import { formatMinutes } from "@/lib/study-engine";
 import {
   BootstrapData,
   CreateErrorNoteInput,
@@ -34,6 +35,7 @@ import {
   StudySession,
   StudySettings,
   Topic,
+  UpdateSessionInput,
 } from "@/lib/types";
 import { TRANSITION_FAST } from "./ui/MotionPrimitives";
 
@@ -42,6 +44,7 @@ interface QuickLogPreset {
   studyDate?: string;
   sessionType?: SessionType;
   durationMinutes?: number;
+  addMinutes?: number;
   fromTimer?: boolean;
 }
 
@@ -79,6 +82,7 @@ interface StudyContextValue {
   ) => Promise<void>;
   deleteExam: (id: string) => Promise<void>;
   logSession: (input: CreateSessionInput) => Promise<void>;
+  updateSession: (id: string, patch: UpdateSessionInput) => Promise<void>;
   removeSession: (id: string) => Promise<void>;
   patchTopic: (id: string, patch: Record<string, unknown>) => Promise<void>;
   addTopic: (input: CreateTopicInput) => Promise<void>;
@@ -102,7 +106,12 @@ interface StudyContextValue {
   saveSettings: (patch: Partial<StudySettings>) => Promise<void>;
   logModalOpen: boolean;
   logPreset: QuickLogPreset;
+  editingSession: StudySession | null;
   openLogModal: (preset?: QuickLogPreset) => void;
+  openEditSessionModal: (
+    session: StudySession,
+    options?: { addMinutes?: number; fromTimer?: boolean }
+  ) => void;
   closeLogModal: () => void;
   errorModalOpen: boolean;
   errorModalTopicId: string | undefined;
@@ -141,6 +150,7 @@ export function StudyProvider({ children }: { children: React.ReactNode }) {
 
   const [logModalOpen, setLogModalOpen] = useState(false);
   const [logPreset, setLogPreset] = useState<QuickLogPreset>({});
+  const [editingSession, setEditingSession] = useState<StudySession | null>(null);
   const [errorModalOpen, setErrorModalOpen] = useState(false);
   const [errorModalTopicId, setErrorModalTopicId] = useState<string | undefined>(
     undefined
@@ -383,10 +393,12 @@ export function StudyProvider({ children }: { children: React.ReactNode }) {
       if (e.metaKey || e.ctrlKey || e.altKey) return;
       if (e.key === "n" || e.key === "N") {
         e.preventDefault();
+        setEditingSession(null);
         setLogPreset({});
         setLogModalOpen(true);
       } else if (e.key === "Escape") {
         setLogModalOpen(false);
+        setEditingSession(null);
         setErrorModalOpen(false);
         setExamModalOpen(false);
         setSelectedTopicId(null);
@@ -446,6 +458,40 @@ export function StudyProvider({ children }: { children: React.ReactNode }) {
       } else {
         notify(`Estudo salvo em ${topic.code}`, "success", baseDetail);
       }
+    },
+    [notify, requestJson]
+  );
+
+  const updateSession = useCallback(
+    async (id: string, patch: UpdateSessionInput) => {
+      const { session, topics: updatedTopics } = await requestJson<{
+        session: StudySession;
+        topics: Topic[];
+      }>(
+        `/api/sessions/${id}`,
+        {
+          method: "PATCH",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(patch),
+        },
+        "Erro ao atualizar sessão.",
+        "Sem conexão para atualizar a sessão. Tente novamente."
+      );
+      setSessions((prev) =>
+        prev.map((s) => (s.id === session.id ? session : s))
+      );
+      if (updatedTopics.length > 0) {
+        const updatedMap = new Map(updatedTopics.map((t) => [t.id, t]));
+        setTopics((prev) => prev.map((t) => updatedMap.get(t.id) ?? t));
+      }
+      const primaryTopic = updatedTopics.find((t) => t.id === session.topicId);
+      notify(
+        `Sessão atualizada (${formatMinutes(session.durationMinutes)})`,
+        "success",
+        primaryTopic
+          ? `${primaryTopic.code} — totais recalculados.`
+          : "Totais recalculados."
+      );
     },
     [notify, requestJson]
   );
@@ -683,12 +729,26 @@ export function StudyProvider({ children }: { children: React.ReactNode }) {
   );
 
   const openLogModal = useCallback((preset: QuickLogPreset = {}) => {
+    setEditingSession(null);
     setLogPreset(preset);
     setLogModalOpen(true);
   }, []);
 
+  const openEditSessionModal = useCallback(
+    (
+      session: StudySession,
+      options?: { addMinutes?: number; fromTimer?: boolean }
+    ) => {
+      setEditingSession(session);
+      setLogPreset(options ?? {});
+      setLogModalOpen(true);
+    },
+    []
+  );
+
   const closeLogModal = useCallback(() => {
     setLogModalOpen(false);
+    setEditingSession(null);
   }, []);
 
   const openErrorModal = useCallback(
@@ -740,6 +800,7 @@ export function StudyProvider({ children }: { children: React.ReactNode }) {
       updateExam,
       deleteExam,
       logSession,
+      updateSession,
       removeSession,
       patchTopic,
       addTopic,
@@ -751,7 +812,9 @@ export function StudyProvider({ children }: { children: React.ReactNode }) {
       saveSettings,
       logModalOpen,
       logPreset,
+      editingSession,
       openLogModal,
+      openEditSessionModal,
       closeLogModal,
       errorModalOpen,
       errorModalTopicId,
@@ -783,6 +846,7 @@ export function StudyProvider({ children }: { children: React.ReactNode }) {
       updateExam,
       deleteExam,
       logSession,
+      updateSession,
       removeSession,
       patchTopic,
       addTopic,
@@ -794,7 +858,9 @@ export function StudyProvider({ children }: { children: React.ReactNode }) {
       saveSettings,
       logModalOpen,
       logPreset,
+      editingSession,
       openLogModal,
+      openEditSessionModal,
       closeLogModal,
       errorModalOpen,
       errorModalTopicId,
